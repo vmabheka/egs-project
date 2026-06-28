@@ -1,0 +1,90 @@
+# Excel Group of Schools - WordPress + Flask Deployment
+# Version: 2.0.0 | Author: Valentine T Mabheka
+version: '3.8'
+
+services:
+  # ─── WordPress (Online) ──────────────────────────────────────────────
+  wordpress:
+    image: wordpress:6.5-php8.2-apache
+    container_name: excel_schools_wp
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    environment:
+      WORDPRESS_DB_HOST: db:3306
+      WORDPRESS_DB_USER: excel
+      WORDPRESS_DB_PASSWORD: ${DB_PASSWORD:-excel2024}
+      WORDPRESS_DB_NAME: excel_schools
+    volumes:
+      - wp_data:/var/www/html
+      - ../wordpress/wp-content/plugins/excel-schools-management:/var/www/html/wp-content/plugins/excel-schools-management
+      - ../wordpress/wp-content/plugins/excel-schools-sync:/var/www/html/wp-content/plugins/excel-schools-sync
+    depends_on:
+      - db
+    networks:
+      - excel_net
+
+  # ─── Database ────────────────────────────────────────────────────────
+  db:
+    image: mysql:8.0
+    container_name: excel_schools_db
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: excel_schools
+      MYSQL_USER: excel
+      MYSQL_PASSWORD: ${DB_PASSWORD:-excel2024}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root2024}
+    volumes:
+      - db_data:/var/lib/mysql
+    networks:
+      - excel_net
+
+  # ─── phpMyAdmin ──────────────────────────────────────────────────────
+  phpmyadmin:
+    image: phpmyadmin:5
+    container_name: excel_schools_pma
+    restart: unless-stopped
+    ports:
+      - "8081:80"
+    environment:
+      PMA_HOST: db
+      PMA_USER: excel
+      PMA_PASSWORD: ${DB_PASSWORD:-excel2024}
+    depends_on:
+      - db
+    networks:
+      - excel_net
+
+  # ─── Flask (Offline) ─────────────────────────────────────────────────
+  flask:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.flask
+    container_name: excel_schools_flask
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      SECRET_KEY: ${SECRET_KEY:-excel-schools-secret-key-2024}
+      DATABASE_URL: sqlite:///excel_schools.db
+      DEPLOYMENT_MODE: online
+      SYNC_ENDPOINT: http://wordpress/wp-json/excel-schools/v2/sync/receive
+      SYNC_API_KEY: ${SYNC_API_KEY:-excel-schools-sync-key-2024}
+      WHATSAPP_API_URL: ${WHATSAPP_API_URL:-}
+      WHATSAPP_API_TOKEN: ${WHATSAPP_API_TOKEN:-}
+      WHATSAPP_PHONE_ID: ${WHATSAPP_PHONE_ID:-}
+    volumes:
+      - flask_data:/app/instance
+      - flask_uploads:/app/static/uploads
+    networks:
+      - excel_net
+
+volumes:
+  wp_data:
+  db_data:
+  flask_data:
+  flask_uploads:
+
+networks:
+  excel_net:
+    driver: bridge

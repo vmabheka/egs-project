@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Book Issues{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div><h1>Book Issues</h1><p>View and manage issued books</p></div>
+    <div class="actions">
+        <a href="{{ url_for('library_issue') }}" class="btn btn-primary"><i class="fas fa-plus"></i> Issue Book</a>
+    </div>
+</div>
+
+<div class="filter-bar">
+    <form method="GET" class="d-flex gap-1">
+        <select name="status" class="form-control" onchange="this.form.submit()">
+            <option value="">All Status</option>
+            <option value="Issued" {% if status_filter == 'Issued' %}selected{% endif %}>Issued</option>
+            <option value="Overdue" {% if status_filter == 'Overdue' %}selected{% endif %}>Overdue</option>
+            <option value="Returned" {% if status_filter == 'Returned' %}selected{% endif %}>Returned</option>
+        </select>
+    </form>
+</div>
+
+<div class="card">
+    <div class="table-container">
+        <table>
+            <thead><tr><th>Book</th><th>Borrower</th><th>Issue Date</th><th>Due Date</th><th>Return Date</th><th>Status</th><th>Fine</th><th>Actions</th></tr></thead>
+            <tbody>
+                {% for issue in issues %}
+                <tr>
+                    <td>{{ issue.book.title if issue.book else '-' }}</td>
+                    <td>
+                        {% if issue.student %}{{ issue.student.first_name }} {{ issue.student.last_name }}{% elif issue.staff %}{{ issue.staff.first_name }} {{ issue.staff.last_name }}{% else %}-{% endif %}
+                    </td>
+                    <td>{{ issue.issue_date }}</td>
+                    <td>{{ issue.due_date or '-' }}</td>
+                    <td>{{ issue.return_date or '-' }}</td>
+                    <td><span class="badge badge-{{ 'success' if issue.status == 'Returned' else 'danger' if issue.status == 'Overdue' or (issue.status == 'Issued' and issue.due_date and issue.due_date < today) else 'warning' if issue.status == 'Issued' else 'info' }}">{{ issue.status }}</span></td>
+                    <td>${{ "%.2f"|format(issue.fine) if issue.fine else '-' }}</td>
+                    <td>
+                        {% if issue.status == 'Issued' %}
+                        <form method="POST" action="{{ url_for('library_return', id=issue.id) }}" style="display:inline;">
+                            <button type="submit" class="btn btn-sm btn-success"><i class="fas fa-undo"></i> Return</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="8" class="text-center" style="padding:20px;color:var(--text-light);">No issues found</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

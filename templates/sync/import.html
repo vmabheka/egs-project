@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Import Data{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div><h1>Import Sync Data</h1><p>Import data exported from the offline system</p></div>
+    <a href="{{ url_for('sync_dashboard') }}" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> Back</a>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <form method="POST" enctype="multipart/form-data">
+            <div class="form-group">
+                <label>Upload Sync File (JSON) <span class="required">*</span></label>
+                <input type="file" name="sync_file" class="form-control" accept=".json" required>
+            </div>
+            <button type="submit" class="btn btn-primary"><i class="fas fa-upload"></i> Import Data</button>
+        </form>
+    </div>
+</div>
+
+<div class="card mt-2">
+    <div class="card-body" style="font-size:13px;color:var(--text-light);">
+        <h4 style="margin-bottom:8px;">Instructions</h4>
+        <ol>
+            <li>Export data from the offline system using the Export function</li>
+            <li>Transfer the JSON file to this system (USB, email, etc.)</li>
+            <li>Upload the file using the form above</li>
+            <li>The system will process and merge the changes</li>
+        </ol>
+    </div>
+</div>
+{% endblock %}

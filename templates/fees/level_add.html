@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Add Fee Level{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div><h1>Add Fee Level</h1><p>Create a new fee level (ECD, Junior, O Level, A Level)</p></div>
+    <a href="{{ url_for('fee_levels_list') }}" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> Back</a>
+</div>
+
+<form method="POST">
+<div class="card">
+    <div class="card-header"><h3>Fee Level Details</h3></div>
+    <div class="card-body">
+        <div class="form-grid">
+            <div class="form-group">
+                <label>Level Name <span class="required">*</span></label>
+                <select name="name" class="form-control" required id="levelNameSelect">
+                    <option value="">Select Level</option>
+                    <option value="ECD">ECD (Early Childhood Development)</option>
+                    <option value="Junior">Junior (Grade 1 – Grade 7)</option>
+                    <option value="O Level">O Level (Form 1 – Form 4)</option>
+                    <option value="A Level">A Level (Form 5 – Form 6)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Code <span class="required">*</span></label>
+                <input type="text" name="code" class="form-control" id="levelCode" required placeholder="e.g., ECD, JNR, OLV, ALV">
+            </div>
+        </div>
+        <div class="form-group">
+            <label>Description</label>
+            <input type="text" name="description" class="form-control" id="levelDescription" placeholder="e.g., Early Childhood Development (ECD A & B)">
+        </div>
+        <hr style="margin:20px 0;">
+        <h4 style="margin-bottom:16px;">Fee Components (USD per term)</h4>
+        <div class="form-grid">
+            <div class="form-group"><label>Tuition</label><input type="number" name="tuition" class="form-control" step="0.01" value="0"></div>
+            <div class="form-group"><label>Boarding</label><input type="number" name="boarding" class="form-control" step="0.01" value="0"></div>
+            <div class="form-group"><label>Transport</label><input type="number" name="transport" class="form-control" step="0.01" value="0"></div>
+            <div class="form-group"><label>Lunch</label><input type="number" name="lunch" class="form-control" step="0.01" value="0"></div>
+            <div class="form-group"><label>Library</label><input type="number" name="library" class="form-control" step="0.01" value="0"></div>
+            <div class="form-group"><label>Technology</label><input type="number" name="technology" class="form-control" step="0.01" value="0"></div>
+            <div class="form-group"><label>Sports</label><input type="number" name="sports" class="form-control" step="0.01" value="0"></div>
+            <div class="form-group"><label>Other</label><input type="number" name="other" class="form-control" step="0.01" value="0"></div>
+        </div>
+    </div>
+</div>
+<div class="mt-2 d-flex gap-1">
+    <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Create Fee Level</button>
+    <a href="{{ url_for('fee_levels_list') }}" class="btn btn-secondary">Cancel</a>
+</div>
+</form>
+
+<script>
+const levelDefaults = {
+    'ECD': { code: 'ECD', desc: 'Early Childhood Development (ECD A & B)', tuition: 150, boarding: 0, transport: 50, lunch: 30, library: 0, technology: 10, sports: 10, other: 0 },
+    'Junior': { code: 'JNR', desc: 'Junior School (Grade 1 to Grade 7)', tuition: 250, boarding: 0, transport: 60, lunch: 40, library: 0, technology: 15, sports: 15, other: 0 },
+    'O Level': { code: 'OLV', desc: 'O Level (Form 1 to Form 4)', tuition: 350, boarding: 100, transport: 70, lunch: 50, library: 20, technology: 20, sports: 20, other: 10 },
+    'A Level': { code: 'ALV', desc: 'A Level (Form 5 to Form 6)', tuition: 450, boarding: 120, transport: 80, lunch: 60, library: 25, technology: 25, sports: 25, other: 15 },
+};
+
+document.getElementById('levelNameSelect').addEventListener('change', function() {
+    const name = this.value;
+    const defaults = levelDefaults[name];
+    if (defaults) {
+        document.getElementById('levelCode').value = defaults.code;
+        document.getElementById('levelDescription').value = defaults.desc;
+        const fields = ['tuition', 'boarding', 'transport', 'lunch', 'library', 'technology', 'sports', 'other'];
+        fields.forEach(function(f) {
+            const input = document.querySelector('input[name="' + f + '"]');
+            if (input) input.value = defaults[f];
+        });
+    }
+});
+</script>
+{% endblock %}

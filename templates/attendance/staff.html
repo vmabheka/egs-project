@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Staff Attendance{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div><h1>Staff Attendance</h1><p>Record staff attendance</p></div>
+    <a href="{{ url_for('attendance_dashboard') }}" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> Back</a>
+</div>
+
+<form method="POST">
+    <input type="hidden" name="date" value="{{ att_date }}">
+    <div class="card">
+        <div class="card-header">
+            <h3>Staff Attendance - {{ att_date }}</h3>
+        </div>
+        <div class="table-container">
+            <table>
+                <thead><tr><th>Emp No.</th><th>Name</th><th>Department</th><th>Status</th><th>Time In</th><th>Time Out</th></tr></thead>
+                <tbody>
+                    {% for s in staff_members %}
+                    <tr>
+                        <td>{{ s.employee_number }}</td>
+                        <td>{{ s.first_name }} {{ s.last_name }}</td>
+                        <td>{{ s.department or '-' }}</td>
+                        <td>
+                            <select name="status_{{ s.id }}" class="form-control" style="min-width:120px;">
+                                <option value="Present" selected>Present</option>
+                                <option value="Absent">Absent</option>
+                                <option value="Late">Late</option>
+                                <option value="On Leave">On Leave</option>
+                            </select>
+                        </td>
+                        <td><input type="time" name="time_in_{{ s.id }}" class="form-control" value="08:00"></td>
+                        <td><input type="time" name="time_out_{{ s.id }}" class="form-control" value="16:30"></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="mt-2">
+        <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Save Attendance</button>
+    </div>
+</form>
+{% endblock %}

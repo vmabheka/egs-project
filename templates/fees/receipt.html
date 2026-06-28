@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Receipt{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div><h1>Fee Receipt</h1><p>Payment receipt</p></div>
+    <div class="actions no-print">
+        <a href="{{ url_for('fee_receipt_pdf', id=payment.id) }}" class="btn btn-primary"><i class="fas fa-file-pdf"></i> Download PDF</a>
+        <button onclick="window.print()" class="btn btn-secondary"><i class="fas fa-print"></i> Print</button>
+        <a href="{{ url_for('fees_dashboard') }}" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> Back</a>
+    </div>
+</div>
+
+<div class="card" style="max-width:700px;margin:0 auto;">
+    <div class="card-body" style="padding:40px;">
+        <div style="text-align:center;margin-bottom:30px;border-bottom:2px solid var(--primary);padding-bottom:20px;">
+            <h2 style="color:var(--primary);margin-bottom:4px;">Excel Group of Schools</h2>
+            <p style="color:var(--text-light);font-size:13px;">Excellence in Education</p>
+        </div>
+        <div style="display:flex;justify-content:space-between;margin-bottom:24px;">
+            <div>
+                <p style="font-size:13px;color:var(--text-light);">Receipt Number</p>
+                <p style="font-weight:700;font-size:16px;">{{ payment.receipt_number }}</p>
+            </div>
+            <div style="text-align:right;">
+                <p style="font-size:13px;color:var(--text-light);">Date</p>
+                <p style="font-weight:600;">{{ payment.payment_date }}</p>
+            </div>
+        </div>
+        <table style="width:100%;font-size:14px;">
+            <tr style="border-bottom:1px solid var(--border);"><td style="padding:12px 0;color:var(--text-light);width:40%;">Student Name</td><td style="padding:12px 0;font-weight:600;">{{ payment.student.first_name }} {{ payment.student.last_name }}</td></tr>
+            <tr style="border-bottom:1px solid var(--border);"><td style="padding:12px 0;color:var(--text-light);">Admission Number</td><td style="padding:12px 0;">{{ payment.student.admission_number }}</td></tr>
+            <tr style="border-bottom:1px solid var(--border);"><td style="padding:12px 0;color:var(--text-light);">Class</td><td style="padding:12px 0;">{{ payment.student.class_.name if payment.student.class_ else '-' }}</td></tr>
+            <tr style="border-bottom:1px solid var(--border);"><td style="padding:12px 0;color:var(--text-light);">Amount Paid</td><td style="padding:12px 0;font-weight:700;font-size:18px;color:var(--primary);">${{ "%.2f"|format(payment.amount) }}</td></tr>
+            <tr style="border-bottom:1px solid var(--border);"><td style="padding:12px 0;color:var(--text-light);">Payment Method</td><td style="padding:12px 0;">{{ payment.payment_method }}</td></tr>
+            <tr><td style="padding:12px 0;color:var(--text-light);">Description</td><td style="padding:12px 0;">{{ payment.description or 'Fee payment' }}</td></tr>
+        </table>
+        <div style="margin-top:40px;text-align:center;padding-top:20px;border-top:1px dashed var(--border);">
+            <p style="font-size:12px;color:var(--text-light);">This is an official receipt of Excel Group of Schools</p>
+            <p style="font-size:12px;color:var(--text-light);">Keep this receipt for your records</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

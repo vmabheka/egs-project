@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Library{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div><h1>Library</h1><p>Manage library books and issuing</p></div>
+    <div class="actions">
+        <a href="{{ url_for('library_books') }}" class="btn btn-secondary"><i class="fas fa-book"></i> Books</a>
+        <a href="{{ url_for('library_issues') }}" class="btn btn-secondary"><i class="fas fa-hand-holding"></i> Issues</a>
+        {% if session.get('user_role') in ['admin', 'staff'] %}
+        <a href="{{ url_for('library_book_add') }}" class="btn btn-primary"><i class="fas fa-plus"></i> Add Book</a>
+        <a href="{{ url_for('library_issue') }}" class="btn btn-primary"><i class="fas fa-hand-holding"></i> Issue Book</a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="icon blue"><i class="fas fa-book"></i></div>
+        <div class="info"><h3>{{ total_books }}</h3><p>Total Titles</p></div>
+    </div>
+    <div class="stat-card">
+        <div class="icon green"><i class="fas fa-copy"></i></div>
+        <div class="info"><h3>{{ total_copies }}</h3><p>Total Copies</p></div>
+    </div>
+    <div class="stat-card">
+        <div class="icon yellow"><i class="fas fa-book-open"></i></div>
+        <div class="info"><h3>{{ available_copies }}</h3><p>Available</p></div>
+    </div>
+    <div class="stat-card">
+        <div class="icon orange"><i class="fas fa-hand-holding"></i></div>
+        <div class="info"><h3>{{ issued }}</h3><p>Currently Issued</p></div>
+    </div>
+    <div class="stat-card">
+        <div class="icon red"><i class="fas fa-exclamation-triangle"></i></div>
+        <div class="info"><h3>{{ overdue }}</h3><p>Overdue</p></div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header"><h3>Quick Actions</h3></div>
+    <div class="card-body d-flex gap-2 flex-wrap">
+        <a href="{{ url_for('library_books') }}" class="btn btn-info"><i class="fas fa-search"></i> Search Books</a>
+        <a href="{{ url_for('library_issue') }}" class="btn btn-success"><i class="fas fa-hand-holding"></i> Issue Book</a>
+        <a href="{{ url_for('library_issues') }}" class="btn btn-warning"><i class="fas fa-undo"></i> Return Book</a>
+    </div>
+</div>
+{% endblock %}

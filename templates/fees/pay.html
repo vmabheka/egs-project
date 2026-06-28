@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Record Payment{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div><h1>Record Fee Payment</h1><p>Record a new fee payment</p></div>
+    <a href="{{ url_for('fees_dashboard') }}" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> Back</a>
+</div>
+
+<form method="POST">
+<div class="grid-2">
+    <div class="card">
+        <div class="card-header"><h3>Payment Details</h3></div>
+        <div class="card-body">
+            <div class="form-group">
+                <label>Student <span class="required">*</span></label>
+                <select name="student_id" class="form-control" required id="studentSelect">
+                    <option value="">Select Student</option>
+                    {% for s in students %}<option value="{{ s.id }}">{{ s.admission_number }} - {{ s.first_name }} {{ s.last_name }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Amount (USD) <span class="required">*</span></label>
+                <input type="number" name="amount" class="form-control" step="0.01" required>
+            </div>
+            <div class="form-group">
+                <label>Payment Date</label>
+                <input type="date" name="payment_date" class="form-control" value="{{ today }}">
+            </div>
+            <div class="form-group">
+                <label>Payment Method <span class="required">*</span></label>
+                <select name="payment_method" class="form-control" required>
+                    <option value="Cash">Cash</option>
+                    <option value="EcoCash">EcoCash</option>
+                    <option value="Bank Transfer">Bank Transfer</option>
+                    <option value="Swipe">Swipe (POS)</option>
+                    <option value="RTGS">RTGS</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Description</label>
+                <input type="text" name="description" class="form-control" placeholder="e.g., Tuition payment">
+            </div>
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-header"><h3>Period</h3></div>
+        <div class="card-body">
+            <div class="form-group">
+                <label>Academic Year</label>
+                <select name="academic_year_id" class="form-control">
+                    {% for ay in academic_years %}<option value="{{ ay.id }}" {% if ay.is_current %}selected{% endif %}>{{ ay.name }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Term</label>
+                <select name="term_id" class="form-control">
+                    {% for t in terms %}<option value="{{ t.id }}" {% if t.is_current %}selected{% endif %}>{{ t.name }}</option>{% endfor %}
+                </select>
+            </div>
+            <div id="balanceInfo" style="margin-top:20px;padding:16px;background:var(--bg);border-radius:8px;display:none;">
+                <h4 style="font-size:14px;margin-bottom:8px;">Fee Balance</h4>
+                <div id="balanceDetails"></div>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="mt-2 d-flex gap-1">
+    <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Record Payment</button>
+    <a href="{{ url_for('fees_dashboard') }}" class="btn btn-secondary">Cancel</a>
+</div>
+</form>
+
+<script>
+document.getElementById('studentSelect').addEventListener('change', function() {
+    const studentId = this.value;
+    if (studentId) {
+        fetch('/fees/balance/' + studentId)
+            .then(r => r.json())
+            .then(data => {
+                document.getElementById('balanceInfo').style.display = 'block';
+                document.getElementById('balanceDetails').innerHTML = `
+                    <p style="font-size:13px;"><strong>Student:</strong> ${data.student}</p>
+                    <p style="font-size:13px;"><strong>Total Due:</strong> $${data.total_due.toFixed(2)}</p>
+                    <p style="font-size:13px;"><strong>Paid:</strong> $${data.total_paid.toFixed(2)}</p>
+                    <p style="font-size:13px;color:${data.balance > 0 ? 'var(--danger)' : 'var(--success)'}"><strong>Balance:</strong> $${data.balance.toFixed(2)}</p>
+                `;
+            });
+    } else {
+        document.getElementById('balanceInfo').style.display = 'none';
+    }
+});
+</script>
+{% endblock %}
