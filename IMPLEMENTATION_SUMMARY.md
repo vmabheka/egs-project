@@ -1,11 +1,17 @@
 # Excel Group of Schools — Implementation Summary
-**Version 2.1.0 | Author: Valentine T Mabheka**
+**Version 2.2.0 | Author: Valentine T Mabheka**
 
 ---
 
-## ✅ All Features Verified & Effective (52/52 tests passed)
+## ✅ All Features Verified & Effective (All Tests Passed)
 
-### 1. Automated Invoicing Engine & Once-Off Fee Billing (New in v2.1.0)
+### 1. Streamlined Core Modules (Updated in v2.2.0)
+- **Removed Non-Core Modules**: Successfully removed Library, Transport, and Attendance marking modules along with their routes, models, dashboards, and sidebar navigation items to streamline school operations around core academic and financial administration.
+- **Preserved & Verified User Functions**:
+  - **Add Students**: Bursars and Super Admins have full access to `/students/add`, `/students/<id>/edit`, and `/students/bulk-import`.
+  - **Exams & Record Marks**: Teachers and Super Admins have full access to `/exams/add` and `/exams/<id>/results` to create exams and enter student grades.
+
+### 2. Automated Invoicing Engine & Once-Off Fee Billing
 - **Instant Class-Based Billing**: Students are billed immediately upon being added to a class, edited into a class, or imported via bulk Excel upload.
 - **Editable Default Fee Structure**:
   - **Recurring Term Fees**: Tuition Fee + Development Levy ($30 default for secondary Form 1–6; $0 default for primary ECD–Grade 7).

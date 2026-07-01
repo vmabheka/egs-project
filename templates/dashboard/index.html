@@ -72,37 +72,12 @@
         </div>
     </div>
     {% endif %}
-    {% if user_role in ('super_admin', 'teacher', 'bursar') %}
-    <div class="stat-card">
-        <div class="icon purple"><i class="fas fa-clipboard-check"></i></div>
-        <div class="info">
-            <h3>{{ stats.attendance_today }}</h3>
-            <p>Attendance Today</p>
-        </div>
-    </div>
-    {% endif %}
     {% if user_role == 'super_admin' %}
-    <div class="stat-card">
-        <div class="icon orange"><i class="fas fa-book"></i></div>
-        <div class="info">
-            <h3>{{ stats.books_issued }}</h3>
-            <p>Books Issued</p>
-        </div>
-    </div>
     <div class="stat-card">
         <div class="icon red"><i class="fas fa-sync-alt"></i></div>
         <div class="info">
             <h3>{{ stats.pending_sync }}</h3>
             <p>Pending Sync</p>
-        </div>
-    </div>
-    {% endif %}
-    {% if user_role == 'accountant' %}
-    <div class="stat-card">
-        <div class="icon orange"><i class="fas fa-receipt"></i></div>
-        <div class="info">
-            <h3>{{ stats.overdue_books }}</h3>
-            <p>Overdue Books</p>
         </div>
     </div>
     {% endif %}
@@ -148,15 +123,6 @@
     </div>
     {% endif %}
 
-    <!-- Attendance Trend -->
-    {% if user_role in ('super_admin', 'teacher', 'bursar') %}
-    <div class="card">
-        <div class="card-header"><h3><i class="fas fa-chart-bar" style="color:#3b82f6;margin-right:8px;"></i>Attendance (7 days)</h3></div>
-        <div class="card-body" style="padding:20px;">
-            <canvas id="attendanceChart" width="400" height="200"></canvas>
-        </div>
-    </div>
-    {% endif %}
 </div>
 
 <!-- Scholarship Breakdown -->
@@ -309,19 +275,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 }]
             },
             options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
-        });
-
-        // Attendance Trend Chart
-        new Chart(document.getElementById('attendanceChart'), {
-            type: 'bar',
-            data: {
-                labels: data.attendance_trend.map(d => d.date),
-                datasets: [
-                    { label: 'Present', data: data.attendance_trend.map(d => d.present), backgroundColor: '#10b981', borderRadius: 4 },
-                    { label: 'Absent', data: data.attendance_trend.map(d => d.absent), backgroundColor: '#ef4444', borderRadius: 4 },
-                ]
-            },
-            options: { responsive: true, scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true, ticks: { stepSize: 1 } } } }
         });
 
         // Scholarship Horizontal Bar

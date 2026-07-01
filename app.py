@@ -159,7 +159,6 @@ class Student(db.Model):
     # Relations
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'))
     parents = db.relationship('Parent', secondary=student_parent, backref='students')
-    attendances = db.relationship('Attendance', backref='student', lazy=True)
     exam_results = db.relationship('ExamResult', backref='student', lazy=True)
     fee_payments = db.relationship('FeePayment', backref='student', lazy=True)
     invoices = db.relationship('Invoice', backref='student', lazy=True)
@@ -226,7 +225,6 @@ class Staff(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'))
     classes = db.relationship('Class', backref='teacher', lazy=True)
     subject_assignments = db.relationship('StaffSubject', backref='staff', lazy=True)
-    attendances = db.relationship('StaffAttendance', backref='staff', lazy=True)
     sync_id = db.Column(db.String(36), default=lambda: str(uuid.uuid4()))
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
@@ -238,27 +236,6 @@ class StaffSubject(db.Model):
     subject_id = db.Column(db.Integer, db.ForeignKey('subject.id'))
     class_id = db.Column(db.Integer, db.ForeignKey('class.id'))
     academic_year_id = db.Column(db.Integer, db.ForeignKey('academic_year.id'))
-
-
-class Attendance(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    student_id = db.Column(db.Integer, db.ForeignKey('student.id'))
-    date = db.Column(db.Date, nullable=False, default=date.today)
-    status = db.Column(db.String(20), nullable=False)  # Present, Absent, Late, Excused
-    remarks = db.Column(db.String(200))
-    marked_by = db.Column(db.Integer, db.ForeignKey('staff.id'))
-    sync_id = db.Column(db.String(36), default=lambda: str(uuid.uuid4()))
-
-
-class StaffAttendance(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    staff_id = db.Column(db.Integer, db.ForeignKey('staff.id'))
-    date = db.Column(db.Date, nullable=False, default=date.today)
-    status = db.Column(db.String(20), nullable=False)  # Present, Absent, Late, On Leave
-    time_in = db.Column(db.Time)
-    time_out = db.Column(db.Time)
-    remarks = db.Column(db.String(200))
-    sync_id = db.Column(db.String(36), default=lambda: str(uuid.uuid4()))
 
 
 class Exam(db.Model):
@@ -348,67 +325,6 @@ class InvoiceItem(db.Model):
     invoice_id = db.Column(db.Integer, db.ForeignKey('invoice.id'), nullable=False)
     description = db.Column(db.String(150), nullable=False)
     amount = db.Column(db.Float, default=0.0)
-
-
-class LibraryBook(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    isbn = db.Column(db.String(20))
-    title = db.Column(db.String(200), nullable=False)
-    author = db.Column(db.String(200))
-    publisher = db.Column(db.String(200))
-    category = db.Column(db.String(100))
-    edition = db.Column(db.String(50))
-    total_copies = db.Column(db.Integer, default=1)
-    available_copies = db.Column(db.Integer, default=1)
-    shelf_location = db.Column(db.String(50))
-    date_added = db.Column(db.Date, default=date.today)
-    sync_id = db.Column(db.String(36), default=lambda: str(uuid.uuid4()))
-
-
-class BookIssue(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    book_id = db.Column(db.Integer, db.ForeignKey('library_book.id'))
-    student_id = db.Column(db.Integer, db.ForeignKey('student.id'))
-    staff_id = db.Column(db.Integer, db.ForeignKey('staff.id'))
-    issue_date = db.Column(db.Date, default=date.today)
-    due_date = db.Column(db.Date)
-    return_date = db.Column(db.Date)
-    fine = db.Column(db.Float, default=0)
-    status = db.Column(db.String(20), default='Issued')  # Issued, Returned, Overdue
-    sync_id = db.Column(db.String(36), default=lambda: str(uuid.uuid4()))
-
-
-class TransportRoute(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    name = db.Column(db.String(100), nullable=False)
-    description = db.Column(db.Text)
-    pickup_points = db.Column(db.Text)  # JSON list of pickup points
-    fee = db.Column(db.Float, default=0)
-    vehicle_id = db.Column(db.Integer, db.ForeignKey('vehicle.id'))
-    driver_id = db.Column(db.Integer, db.ForeignKey('staff.id'))
-    sync_id = db.Column(db.String(36), default=lambda: str(uuid.uuid4()))
-
-
-class Vehicle(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    registration_number = db.Column(db.String(20), unique=True, nullable=False)
-    make = db.Column(db.String(50))
-    model = db.Column(db.String(50))
-    capacity = db.Column(db.Integer)
-    year = db.Column(db.Integer)
-    insurance_expiry = db.Column(db.Date)
-    last_service = db.Column(db.Date)
-    status = db.Column(db.String(20), default='Active')
-    sync_id = db.Column(db.String(36), default=lambda: str(uuid.uuid4()))
-
-
-class StudentTransport(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    student_id = db.Column(db.Integer, db.ForeignKey('student.id'))
-    route_id = db.Column(db.Integer, db.ForeignKey('transport_route.id'))
-    pickup_point = db.Column(db.String(100))
-    academic_year_id = db.Column(db.Integer, db.ForeignKey('academic_year.id'))
-    sync_id = db.Column(db.String(36), default=lambda: str(uuid.uuid4()))
 
 
 class Hostel(db.Model):
@@ -1031,17 +947,17 @@ ROLE_NAV_SECTIONS = {
 
 # Which specific nav items each role can access (route endpoint keywords)
 ROLE_NAV_ITEMS = {
-    'super_admin': ['dashboard', 'students_list', 'staff_list', 'attendance_dashboard', 'exams_list',
-                    'timetable_view', 'fees_dashboard', 'invoices_list', 'fee_levels_list', 'library_dashboard',
-                    'transport_dashboard', 'hostel_dashboard', 'communication_dashboard',
+    'super_admin': ['dashboard', 'students_list', 'staff_list', 'exams_list',
+                    'timetable_view', 'fees_dashboard', 'invoices_list', 'fee_levels_list',
+                    'hostel_dashboard', 'communication_dashboard',
                     'reports_dashboard', 'sync_dashboard', 'settings', 'appearance_settings',
                     'parent_portal', 'student_portal', 'user_management'],
     'accountant': ['dashboard', 'fees_dashboard', 'invoices_list', 'fee_levels_list', 'reports_dashboard',
                    'communication_dashboard', 'user_management'],
     'bursar': ['dashboard', 'students_list', 'fees_dashboard', 'invoices_list', 'communication_dashboard',
                'reports_dashboard'],
-    'teacher': ['dashboard', 'students_list', 'attendance_dashboard', 'exams_list',
-                'timetable_view', 'library_dashboard', 'communication_dashboard', 'reports_dashboard'],
+    'teacher': ['dashboard', 'students_list', 'exams_list',
+                'timetable_view', 'communication_dashboard', 'reports_dashboard'],
     'parent': ['dashboard', 'parent_portal', 'communication_dashboard'],
     'student': ['dashboard', 'student_portal', 'communication_dashboard'],
 }
@@ -1307,13 +1223,7 @@ def get_dashboard_stats():
         'fees_collected_month': db.session.query(db.func.sum(FeePayment.amount)).filter(
             db.func.strftime('%Y-%m', FeePayment.payment_date) == date.today().strftime('%Y-%m')
         ).scalar() or 0,
-        'attendance_today': Attendance.query.filter_by(date=date.today()).count(),
-        'books_issued': BookIssue.query.filter_by(status='Issued').count(),
         'pending_sync': SyncLog.query.filter_by(sync_status='pending').count(),
-        'overdue_books': BookIssue.query.filter(
-            BookIssue.status == 'Issued',
-            BookIssue.due_date < date.today()
-        ).count(),
     }
     return stats
 
@@ -1538,14 +1448,12 @@ def student_add():
 @login_required
 def student_view(id):
     student = Student.query.get_or_404(id)
-    attendances = Attendance.query.filter_by(student_id=id).order_by(
-        Attendance.date.desc()).limit(30).all()
     results = ExamResult.query.filter_by(student_id=id).all()
     payments = FeePayment.query.filter_by(student_id=id).order_by(
         FeePayment.payment_date.desc()).all()
     return render_template('students/view.html',
                            student=student,
-                           attendances=attendances,
+                           attendances=[],
                            results=results,
                            payments=payments)
 
@@ -1708,12 +1616,10 @@ def staff_add():
 @login_required
 def staff_view(id):
     staff = Staff.query.get_or_404(id)
-    attendances = StaffAttendance.query.filter_by(staff_id=id).order_by(
-        StaffAttendance.date.desc()).limit(30).all()
     subjects = StaffSubject.query.filter_by(staff_id=id).all()
     return render_template('staff/view.html',
                            staff=staff,
-                           attendances=attendances,
+                           attendances=[],
                            subjects=subjects)
 
 
@@ -2263,130 +2169,6 @@ def fee_balance(student_id):
     })
 
 
-# ─── Attendance ────────────────────────────────────────────────────────
-
-@app.route('/attendance')
-@login_required
-@role_required('super_admin', 'teacher', 'bursar')
-def attendance_dashboard():
-    today = date.today()
-    total_active = Student.query.filter_by(status='Active').count()
-    present_today = Attendance.query.filter_by(date=today, status='Present').count()
-    absent_today = Attendance.query.filter_by(date=today, status='Absent').count()
-    late_today = Attendance.query.filter_by(date=today, status='Late').count()
-    return render_template('attendance/dashboard.html',
-                           total_active=total_active,
-                           present_today=present_today,
-                           absent_today=absent_today,
-                           late_today=late_today,
-                           today=today)
-
-
-@app.route('/attendance/mark', methods=['GET', 'POST'])
-@login_required
-@role_required('super_admin', 'teacher', 'bursar')
-def attendance_mark():
-    if request.method == 'POST':
-        class_id = request.form.get('class_id')
-        attendance_date = datetime.strptime(request.form.get('date'), '%Y-%m-%d').date() if request.form.get('date') else date.today()
-        students = Student.query.filter_by(class_id=class_id, status='Active').all()
-        for student in students:
-            status = request.form.get(f'status_{student.id}', 'Present')
-            remarks = request.form.get(f'remarks_{student.id}', '')
-            existing = Attendance.query.filter_by(
-                student_id=student.id, date=attendance_date).first()
-            if existing:
-                existing.status = status
-                existing.remarks = remarks
-                existing.marked_by = session.get('user_id')
-            else:
-                att = Attendance(
-                    student_id=student.id,
-                    date=attendance_date,
-                    status=status,
-                    remarks=remarks,
-                    marked_by=session.get('user_id'),
-                )
-                db.session.add(att)
-        db.session.commit()
-        log_sync('Attendance', 0, 'CREATE')
-        flash('Attendance marked successfully.', 'success')
-        return redirect(url_for('attendance_report'))
-
-    classes = Class.query.all()
-    selected_class = request.args.get('class_id')
-    att_date = request.args.get('date', date.today().isoformat())
-    students = []
-    if selected_class:
-        students = Student.query.filter_by(class_id=selected_class, status='Active').all()
-    return render_template('attendance/mark.html',
-                           classes=classes,
-                           students=students,
-                           selected_class=selected_class,
-                           att_date=att_date)
-
-
-@app.route('/attendance/report')
-@login_required
-def attendance_report():
-    class_id = request.args.get('class_id')
-    start_date = request.args.get('start_date')
-    end_date = request.args.get('end_date')
-    query = Attendance.query
-    if class_id:
-        query = query.join(Student).filter(Student.class_id == class_id)
-    if start_date:
-        query = query.filter(Attendance.date >= datetime.strptime(start_date, '%Y-%m-%d').date())
-    if end_date:
-        query = query.filter(Attendance.date <= datetime.strptime(end_date, '%Y-%m-%d').date())
-    records = query.order_by(Attendance.date.desc()).paginate(
-        page=request.args.get('page', 1, type=int), per_page=30, error_out=False)
-    classes = Class.query.all()
-    return render_template('attendance/report.html',
-                           records=records,
-                           classes=classes,
-                           class_id=class_id,
-                           start_date=start_date,
-                           end_date=end_date)
-
-
-@app.route('/attendance/staff', methods=['GET', 'POST'])
-@login_required
-@role_required('super_admin')
-def staff_attendance():
-    if request.method == 'POST':
-        att_date = datetime.strptime(request.form.get('date'), '%Y-%m-%d').date() if request.form.get('date') else date.today()
-        staff_members = Staff.query.filter_by(status='Active').all()
-        for s in staff_members:
-            status = request.form.get(f'status_{s.id}', 'Present')
-            time_in = request.form.get(f'time_in_{s.id}')
-            time_out = request.form.get(f'time_out_{s.id}')
-            existing = StaffAttendance.query.filter_by(
-                staff_id=s.id, date=att_date).first()
-            if existing:
-                existing.status = status
-                existing.time_in = datetime.strptime(time_in, '%H:%M').time() if time_in else None
-                existing.time_out = datetime.strptime(time_out, '%H:%M').time() if time_out else None
-            else:
-                sa = StaffAttendance(
-                    staff_id=s.id,
-                    date=att_date,
-                    status=status,
-                    time_in=datetime.strptime(time_in, '%H:%M').time() if time_in else None,
-                    time_out=datetime.strptime(time_out, '%H:%M').time() if time_out else None,
-                )
-                db.session.add(sa)
-        db.session.commit()
-        flash('Staff attendance recorded.', 'success')
-        return redirect(url_for('staff_attendance'))
-
-    att_date = request.args.get('date', date.today().isoformat())
-    staff_members = Staff.query.filter_by(status='Active').all()
-    return render_template('attendance/staff.html',
-                           staff_members=staff_members,
-                           att_date=att_date)
-
-
 # ─── Exam & Results ────────────────────────────────────────────────────
 
 @app.route('/exams')
@@ -2485,222 +2267,6 @@ def report_card(exam_id, student_id):
                            total_marks=total_marks,
                            total_possible=total_possible,
                            average=average)
-
-
-# ─── Library ────────────────────────────────────────────────────────────
-
-@app.route('/library')
-@login_required
-@role_required('super_admin', 'teacher')
-def library_dashboard():
-    total_books = LibraryBook.query.count()
-    total_copies = db.session.query(db.func.sum(LibraryBook.total_copies)).scalar() or 0
-    available_copies = db.session.query(db.func.sum(LibraryBook.available_copies)).scalar() or 0
-    issued = BookIssue.query.filter_by(status='Issued').count()
-    overdue = BookIssue.query.filter(
-        BookIssue.status == 'Issued',
-        BookIssue.due_date < date.today()
-    ).count()
-    return render_template('library/dashboard.html',
-                           total_books=total_books,
-                           total_copies=total_copies,
-                           available_copies=available_copies,
-                           issued=issued,
-                           overdue=overdue)
-
-
-@app.route('/library/books')
-@login_required
-def library_books():
-    page = request.args.get('page', 1, type=int)
-    search = request.args.get('search', '')
-    category = request.args.get('category', '')
-    query = LibraryBook.query
-    if search:
-        query = query.filter(db.or_(
-            LibraryBook.title.ilike(f'%{search}%'),
-            LibraryBook.author.ilike(f'%{search}%'),
-            LibraryBook.isbn.ilike(f'%{search}%')
-        ))
-    if category:
-        query = query.filter_by(category=category)
-    books = query.order_by(LibraryBook.title).paginate(
-        page=page, per_page=20, error_out=False)
-    categories = db.session.query(LibraryBook.category).distinct().all()
-    return render_template('library/books.html',
-                           books=books,
-                           categories=[c[0] for c in categories if c[0]],
-                           search=search,
-                           category=category)
-
-
-@app.route('/library/books/add', methods=['GET', 'POST'])
-@login_required
-@role_required('super_admin')
-def library_book_add():
-    if request.method == 'POST':
-        book = LibraryBook(
-            isbn=request.form.get('isbn'),
-            title=request.form.get('title'),
-            author=request.form.get('author'),
-            publisher=request.form.get('publisher'),
-            category=request.form.get('category'),
-            edition=request.form.get('edition'),
-            total_copies=int(request.form.get('total_copies', 1)),
-            available_copies=int(request.form.get('total_copies', 1)),
-            shelf_location=request.form.get('shelf_location'),
-        )
-        db.session.add(book)
-        db.session.commit()
-        log_sync('LibraryBook', book.id, 'CREATE')
-        flash('Book added successfully.', 'success')
-        return redirect(url_for('library_books'))
-    return render_template('library/book_add.html')
-
-
-@app.route('/library/issue', methods=['GET', 'POST'])
-@login_required
-@role_required('super_admin', 'teacher')
-def library_issue():
-    if request.method == 'POST':
-        book_id = request.form.get('book_id')
-        student_id = request.form.get('student_id')
-        staff_id = request.form.get('staff_id')
-        days = int(request.form.get('loan_days', 14))
-        book = LibraryBook.query.get_or_404(book_id)
-        if book.available_copies <= 0:
-            flash('No copies available for issue.', 'danger')
-            return redirect(url_for('library_issue'))
-        issue = BookIssue(
-            book_id=book_id,
-            student_id=student_id if student_id else None,
-            staff_id=staff_id if staff_id else None,
-            issue_date=date.today(),
-            due_date=date.today() + timedelta(days=days),
-        )
-        book.available_copies -= 1
-        db.session.add(issue)
-        db.session.commit()
-        log_sync('BookIssue', issue.id, 'CREATE')
-        flash('Book issued successfully.', 'success')
-        return redirect(url_for('library_issues'))
-
-    books = LibraryBook.query.filter(LibraryBook.available_copies > 0).all()
-    students = Student.query.filter_by(status='Active').all()
-    staff = Staff.query.filter_by(status='Active').all()
-    return render_template('library/issue.html', books=books, students=students, staff=staff)
-
-
-@app.route('/library/issues')
-@login_required
-def library_issues():
-    status_filter = request.args.get('status', '')
-    query = BookIssue.query
-    if status_filter:
-        query = query.filter_by(status=status_filter)
-    else:
-        query = query.filter(BookIssue.status.in_(['Issued', 'Overdue']))
-    issues = query.order_by(BookIssue.issue_date.desc()).all()
-    return render_template('library/issues.html', issues=issues, status_filter=status_filter)
-
-
-@app.route('/library/return/<int:id>', methods=['POST'])
-@login_required
-@role_required('super_admin', 'teacher')
-def library_return(id):
-    issue = BookIssue.query.get_or_404(id)
-    issue.return_date = date.today()
-    issue.status = 'Returned'
-    if issue.due_date and date.today() > issue.due_date:
-        days_overdue = (date.today() - issue.due_date).days
-        issue.fine = days_overdue * 1.00  # $1 per day fine
-    book = LibraryBook.query.get(issue.book_id)
-    book.available_copies += 1
-    db.session.commit()
-    log_sync('BookIssue', issue.id, 'UPDATE')
-    flash('Book returned successfully.', 'success')
-    return redirect(url_for('library_issues'))
-
-
-# ─── Transport ─────────────────────────────────────────────────────────
-
-@app.route('/transport')
-@login_required
-@role_required('super_admin')
-def transport_dashboard():
-    routes = TransportRoute.query.all()
-    vehicles = Vehicle.query.all()
-    total_students = StudentTransport.query.count()
-    return render_template('transport/dashboard.html',
-                           routes=routes,
-                           vehicles=vehicles,
-                           total_students=total_students)
-
-
-@app.route('/transport/routes/add', methods=['GET', 'POST'])
-@login_required
-@role_required('super_admin')
-def transport_route_add():
-    if request.method == 'POST':
-        route = TransportRoute(
-            name=request.form.get('name'),
-            description=request.form.get('description'),
-            pickup_points=request.form.get('pickup_points'),
-            fee=float(request.form.get('fee', 0)),
-            vehicle_id=request.form.get('vehicle_id'),
-            driver_id=request.form.get('driver_id'),
-        )
-        db.session.add(route)
-        db.session.commit()
-        log_sync('TransportRoute', route.id, 'CREATE')
-        flash('Route added successfully.', 'success')
-        return redirect(url_for('transport_dashboard'))
-    vehicles = Vehicle.query.all()
-    drivers = Staff.query.filter(Staff.position.ilike('%driver%')).all()
-    return render_template('transport/route_add.html', vehicles=vehicles, drivers=drivers)
-
-
-@app.route('/transport/vehicles/add', methods=['GET', 'POST'])
-@login_required
-@role_required('super_admin')
-def transport_vehicle_add():
-    if request.method == 'POST':
-        vehicle = Vehicle(
-            registration_number=request.form.get('registration_number'),
-            make=request.form.get('make'),
-            model=request.form.get('model'),
-            capacity=int(request.form.get('capacity', 30)),
-            year=int(request.form.get('year')) if request.form.get('year') else None,
-            insurance_expiry=datetime.strptime(request.form.get('insurance_expiry'), '%Y-%m-%d').date() if request.form.get('insurance_expiry') else None,
-        )
-        db.session.add(vehicle)
-        db.session.commit()
-        log_sync('Vehicle', vehicle.id, 'CREATE')
-        flash('Vehicle added successfully.', 'success')
-        return redirect(url_for('transport_dashboard'))
-    return render_template('transport/vehicle_add.html')
-
-
-@app.route('/transport/assign', methods=['GET', 'POST'])
-@login_required
-@role_required('super_admin')
-def transport_assign():
-    if request.method == 'POST':
-        ay = get_current_academic_year()
-        assignment = StudentTransport(
-            student_id=request.form.get('student_id'),
-            route_id=request.form.get('route_id'),
-            pickup_point=request.form.get('pickup_point'),
-            academic_year_id=ay.id if ay else None,
-        )
-        db.session.add(assignment)
-        db.session.commit()
-        log_sync('StudentTransport', assignment.id, 'CREATE')
-        flash('Student assigned to route.', 'success')
-        return redirect(url_for('transport_dashboard'))
-    students = Student.query.filter_by(status='Active').all()
-    routes = TransportRoute.query.all()
-    return render_template('transport/assign.html', students=students, routes=routes)
 
 
 # ─── Hostel ────────────────────────────────────────────────────────────
@@ -2906,35 +2472,6 @@ def report_fees():
                            total=total,
                            term_id=term_id,
                            class_id=class_id)
-
-
-@app.route('/reports/attendance')
-@login_required
-def report_attendance():
-    class_id = request.args.get('class_id')
-    start = request.args.get('start_date')
-    end = request.args.get('end_date')
-    query = Attendance.query
-    if class_id:
-        query = query.join(Student).filter(Student.class_id == class_id)
-    if start:
-        query = query.filter(Attendance.date >= datetime.strptime(start, '%Y-%m-%d').date())
-    if end:
-        query = query.filter(Attendance.date <= datetime.strptime(end, '%Y-%m-%d').date())
-    records = query.order_by(Attendance.date.desc()).limit(500).all()
-    classes = Class.query.all()
-    present = sum(1 for r in records if r.status == 'Present')
-    absent = sum(1 for r in records if r.status == 'Absent')
-    late = sum(1 for r in records if r.status == 'Late')
-    return render_template('reports/attendance.html',
-                           records=records,
-                           classes=classes,
-                           present=present,
-                           absent=absent,
-                           late=late,
-                           class_id=class_id,
-                           start=start,
-                           end=end)
 
 
 @app.route('/reports/exam-results')
@@ -4541,7 +4078,7 @@ def parent_portal():
     for child in children:
         child_info = {
             'student': child,
-            'attendances': Attendance.query.filter_by(student_id=child.id).order_by(Attendance.date.desc()).limit(30).all(),
+            'attendances': [],
             'results': ExamResult.query.filter_by(student_id=child.id).all(),
             'payments': FeePayment.query.filter_by(student_id=child.id).order_by(FeePayment.payment_date.desc()).all(),
             'balance': _get_student_fee_balance(child.id),
@@ -4591,7 +4128,7 @@ def student_portal():
         flash('Student profile not found. Students access the system through their parent\'s account.', 'info')
         return redirect(url_for('dashboard'))
 
-    attendances = Attendance.query.filter_by(student_id=student.id).order_by(Attendance.date.desc()).limit(30).all()
+    attendances = []
     results = ExamResult.query.filter_by(student_id=student.id).all()
     payments = FeePayment.query.filter_by(student_id=student.id).order_by(FeePayment.payment_date.desc()).all()
     balance = _get_student_fee_balance(student.id)
@@ -4752,18 +4289,6 @@ def api_dashboard_charts():
         ).scalar() or 0
         monthly_fees.append({'month': month_date.strftime('%b %Y'), 'amount': float(collected)})
 
-    # Attendance trend (last 7 days)
-    attendance_trend = []
-    for i in range(6, -1, -1):
-        d = date.today() - timedelta(days=i)
-        present = Attendance.query.filter_by(date=d, status='Present').count()
-        absent = Attendance.query.filter_by(date=d, status='Absent').count()
-        attendance_trend.append({
-            'date': d.strftime('%a %d'),
-            'present': present,
-            'absent': absent,
-        })
-
     # Scholarship breakdown
     scholarship_data = {}
     for s in Student.query.filter_by(status='Active').all():
@@ -4774,7 +4299,6 @@ def api_dashboard_charts():
         'gender': {'male': male, 'female': female},
         'levels': levels,
         'monthly_fees': monthly_fees,
-        'attendance_trend': attendance_trend,
         'scholarships': scholarship_data,
     })
 

@@ -716,9 +716,6 @@
 
             {% if user_role == 'teacher' or user_role == 'student' %}
             <div class="nav-section">Academic</div>
-            <a href="{{ url_for('attendance_dashboard') }}" class="nav-item {% if 'attendance' in request.endpoint %}active{% endif %}">
-                <i class="fas fa-clipboard-check"></i> Attendance
-            </a>
             <a href="{{ url_for('exams_list') }}" class="nav-item {% if 'exam' in request.endpoint %}active{% endif %}">
                 <i class="fas fa-file-alt"></i> Exams & Results
             </a>
@@ -742,19 +739,11 @@
             {% endif %}
             {% endif %}
 
-            {% if user_role == 'super_admin' or user_role == 'teacher' %}
-            <div class="nav-section">Resources</div>
-            <a href="{{ url_for('library_dashboard') }}" class="nav-item {% if 'library' in request.endpoint %}active{% endif %}">
-                <i class="fas fa-book"></i> Library
-            </a>
             {% if user_role == 'super_admin' %}
-            <a href="{{ url_for('transport_dashboard') }}" class="nav-item {% if 'transport' in request.endpoint %}active{% endif %}">
-                <i class="fas fa-bus"></i> Transport
-            </a>
+            <div class="nav-section">Resources</div>
             <a href="{{ url_for('hostel_dashboard') }}" class="nav-item {% if 'hostel' in request.endpoint %}active{% endif %}">
                 <i class="fas fa-bed"></i> Hostel
             </a>
-            {% endif %}
             {% endif %}
 
             <div class="nav-section">Communication</div>
