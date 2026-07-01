@@ -50,10 +50,7 @@ class ESM_Portal {
         'staff'           => 'esm_manage_staff',
         'fees'            => 'esm_manage_fees',
         'fee-levels'      => 'esm_manage_fees',
-        'attendance'      => 'esm_manage_attendance',
         'exams'           => 'esm_manage_exams',
-        'library'         => 'esm_manage_library',
-        'transport'       => 'esm_manage_transport',
         'hostel'          => 'esm_manage_hostel',
         'timetable'       => 'esm_manage_timetable',
         'communication'   => 'esm_manage_communication',
@@ -75,7 +72,6 @@ class ESM_Portal {
             ['staff', 'fa-chalkboard-teacher', 'Staff', 'esm_manage_staff'],
         ],
         'Academic' => [
-            ['attendance', 'fa-clipboard-check', 'Attendance', 'esm_manage_attendance'],
             ['exams', 'fa-file-alt', 'Exams & Results', 'esm_manage_exams'],
             ['timetable', 'fa-calendar-alt', 'Timetable', 'esm_manage_timetable'],
         ],
@@ -84,8 +80,6 @@ class ESM_Portal {
             ['fee-levels', 'fa-layer-group', 'Fee Levels', 'esm_manage_fees'],
         ],
         'Resources' => [
-            ['library', 'fa-book', 'Library', 'esm_manage_library'],
-            ['transport', 'fa-bus', 'Transport', 'esm_manage_transport'],
             ['hostel', 'fa-bed', 'Hostel', 'esm_manage_hostel'],
         ],
         'Communication' => [
@@ -169,6 +163,21 @@ class ESM_Portal {
         // Super admins and WP administrators may access wp-admin
         if ($role === 'esm_super_admin' || in_array('administrator', (array) $user->roles)) return;
         if (defined('DOING_AJAX') && DOING_AJAX) return;
+        
+        // Allow access to admin.php?page=esm-* if user has appropriate capability
+        if (isset($_GET['page']) && strpos($_GET['page'], 'esm-') === 0) {
+            $page = sanitize_text_field($_GET['page']);
+            if ($page === 'esm-students' && (current_user_can('esm_manage_students') || current_user_can('esm_manage_staff'))) return;
+            if ($page === 'esm-staff' && current_user_can('esm_manage_staff')) return;
+            if ($page === 'esm-exams' && current_user_can('esm_manage_exams')) return;
+            if ($page === 'esm-fees' && current_user_can('esm_manage_fees')) return;
+            if ($page === 'esm-fee-levels' && current_user_can('esm_manage_fees')) return;
+            if ($page === 'esm-timetable' && current_user_can('esm_manage_timetable')) return;
+            if ($page === 'esm-communication' && current_user_can('esm_manage_communication')) return;
+            if ($page === 'esm-reports' && current_user_can('esm_manage_reports')) return;
+            if ($page === 'esm-sync' && current_user_can('esm_manage_sync')) return;
+        }
+
         wp_redirect(home_url('/sms/'));
         exit;
     }
@@ -860,7 +869,6 @@ var ESM={ajax:'<?php echo esc_url($ajax_url); ?>',nonce:'<?php echo esc_js($nonc
                     $data = [
                         'student' => $student, 'total_due' => $total_due, 'net_due' => $net_due,
                         'total_paid' => $total_paid, 'balance' => $net_due - $total_paid, 'classification' => $student->fee_classification,
-                        'attendances' => $wpdb->get_results($wpdb->prepare("SELECT * FROM {$pfx}esm_attendance WHERE student_id=%d ORDER BY date DESC LIMIT 30", $student->id)),
                         'results' => $wpdb->get_results($wpdb->prepare("SELECT er.*, sub.name as subject_name FROM {$pfx}esm_exam_results er LEFT JOIN {$pfx}esm_subjects sub ON er.subject_id=sub.id WHERE er.student_id=%d ORDER BY er.id DESC", $student->id)),
                         'payments' => $wpdb->get_results($wpdb->prepare("SELECT * FROM {$pfx}esm_fee_payments WHERE student_id=%d ORDER BY payment_date DESC LIMIT 10", $student->id)),
                         'notices' => $wpdb->get_results("SELECT * FROM {$pfx}esm_notices WHERE is_active=1 AND (target_audience='All' OR target_audience='Students') ORDER BY date_posted DESC LIMIT 10"),
@@ -870,24 +878,64 @@ var ESM={ajax:'<?php echo esc_url($ajax_url); ?>',nonce:'<?php echo esc_js($nonc
                 include ESM_PLUGIN_DIR . 'templates/portal/student-portal.php';
                 break;
 
-            default:
-                // Reuse existing admin templates inside the portal shell
-                $tmap = [
-                    'students' => 'student-list.php', 'staff' => 'staff-list.php',
-                    'fees' => 'fees-dashboard.php', 'fee-levels' => 'fee-levels.php',
-                    'attendance' => 'attendance.php', 'exams' => 'exams.php',
-                    'library' => 'library.php', 'transport' => 'transport.php',
-                    'hostel' => 'hostel.php', 'timetable' => 'timetable.php',
-                    'communication' => 'communication.php', 'reports' => 'reports.php',
-                ];
-                if (isset($tmap[$page]) && file_exists(ESM_PLUGIN_DIR . 'templates/' . $tmap[$page])) {
-                    echo '<div class="wrap esm-admin-wrap">';
-                    include ESM_PLUGIN_DIR . 'templates/' . $tmap[$page];
-                    echo '</div>';
-                } else {
-                    echo '<div class="cd"><div class="cd-b" style="text-align:center;padding:60px"><i class="fas fa-exclamation-circle" style="font-size:48px;color:var(--text-light);margin-bottom:16px"></i><h3>Page Not Found</h3><p>The requested page could not be loaded.</p></div></div>';
-                }
+            case 'students':
+                echo '<div class="wrap esm-admin-wrap">';
+                if (function_exists('esm_page_students')) esm_page_students();
+                echo '</div>';
                 break;
+
+            case 'staff':
+                echo '<div class="wrap esm-admin-wrap">';
+                if (function_exists('esm_page_staff')) esm_page_staff();
+                echo '</div>';
+                break;
+
+            case 'fees':
+                echo '<div class="wrap esm-admin-wrap">';
+                if (function_exists('esm_page_fees')) esm_page_fees();
+                echo '</div>';
+                break;
+
+            case 'fee-levels':
+                echo '<div class="wrap esm-admin-wrap">';
+                if (function_exists('esm_page_fee_levels')) esm_page_fee_levels();
+                echo '</div>';
+                break;
+
+            case 'exams':
+                echo '<div class="wrap esm-admin-wrap">';
+                if (function_exists('esm_page_exams')) esm_page_exams();
+                echo '</div>';
+                break;
+
+            case 'hostel':
+                echo '<div class="wrap esm-admin-wrap">';
+                if (function_exists('esm_page_hostel')) esm_page_hostel();
+                echo '</div>';
+                break;
+
+            case 'timetable':
+                echo '<div class="wrap esm-admin-wrap">';
+                if (function_exists('esm_page_timetable')) esm_page_timetable();
+                echo '</div>';
+                break;
+
+            case 'communication':
+                echo '<div class="wrap esm-admin-wrap">';
+                if (function_exists('esm_page_communication')) esm_page_communication();
+                echo '</div>';
+                break;
+
+            case 'reports':
+                echo '<div class="wrap esm-admin-wrap">';
+                if (function_exists('esm_page_reports')) esm_page_reports();
+                echo '</div>';
+                break;
+
+            default:
+                echo '<div class="cd"><div class="cd-b" style="text-align:center;padding:60px"><i class="fas fa-exclamation-circle" style="font-size:48px;color:var(--text-light);margin-bottom:16px"></i><h3>Page Not Found</h3><p>The requested page could not be loaded.</p></div></div>';
+                break;
+        }
         }
     }
 }

@@ -4,7 +4,7 @@
 {% block content %}
 <div class="page-header">
     <div><h1>Exams & Results</h1><p>Manage examinations and student results</p></div>
-    {% if session.get('user_role') in ['admin', 'staff'] %}
+    {% if session.get('user_role') in ['super_admin', 'teacher', 'admin', 'staff'] %}
     <a href="{{ url_for('exam_add') }}" class="btn btn-primary"><i class="fas fa-plus"></i> Add Exam</a>
     {% endif %}
 </div>

@@ -8,7 +8,7 @@
         <p>Admission No: {{ student.admission_number }}</p>
     </div>
     <div class="actions">
-        {% if session.get('user_role') in ['admin', 'staff'] %}
+        {% if session.get('user_role') in ['super_admin', 'bursar', 'admin', 'staff'] %}
         <a href="{{ url_for('student_edit', id=student.id) }}" class="btn btn-primary"><i class="fas fa-edit"></i> Edit</a>
         {% endif %}
         <a href="{{ url_for('students_list') }}" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> Back</a>

@@ -235,10 +235,7 @@ function esm_admin_menu() {
     add_submenu_page('excel-schools', 'Staff', 'Staff', 'esm_manage_staff', 'esm-staff', 'esm_page_staff');
     add_submenu_page('excel-schools', 'Fees', 'Fees', 'esm_manage_fees', 'esm-fees', 'esm_page_fees');
     add_submenu_page('excel-schools', 'Fee Levels', 'Fee Levels', 'esm_manage_fees', 'esm-fee-levels', 'esm_page_fee_levels');
-    add_submenu_page('excel-schools', 'Attendance', 'Attendance', 'esm_manage_attendance', 'esm-attendance', 'esm_page_attendance');
     add_submenu_page('excel-schools', 'Exams', 'Exams', 'esm_manage_exams', 'esm-exams', 'esm_page_exams');
-    add_submenu_page('excel-schools', 'Library', 'Library', 'esm_manage_library', 'esm-library', 'esm_page_library');
-    add_submenu_page('excel-schools', 'Transport', 'Transport', 'esm_manage_transport', 'esm-transport', 'esm_page_transport');
     add_submenu_page('excel-schools', 'Hostel', 'Hostel', 'esm_manage_hostel', 'esm-hostel', 'esm_page_hostel');
     add_submenu_page('excel-schools', 'Timetable', 'Timetable', 'esm_manage_timetable', 'esm-timetable', 'esm_page_timetable');
     add_submenu_page('excel-schools', 'Communication', 'Communication', 'esm_manage_communication', 'esm-communication', 'esm_page_communication');

@@ -8,7 +8,7 @@
 </div>
 
 <!-- Enter Results -->
-{% if session.get('user_role') in ['admin', 'teacher', 'staff'] %}
+{% if session.get('user_role') in ['super_admin', 'teacher', 'admin', 'staff'] %}
 <div class="card mb-2">
     <div class="card-header"><h3>Enter Results</h3></div>
     <div class="card-body">
