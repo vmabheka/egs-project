@@ -154,12 +154,15 @@ class Student(db.Model):
     scholarship_sponsor = db.Column(db.String(200))  # who funds the scholarship
     scholarship_staff_id = db.Column(db.Integer, db.ForeignKey('staff.id'))  # linked staff for staff scholarship
     scholarship_notes = db.Column(db.Text)
+    is_new_learner = db.Column(db.Boolean, default=True)
+    billed_once_off_levies = db.Column(db.Boolean, default=False)
     # Relations
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'))
     parents = db.relationship('Parent', secondary=student_parent, backref='students')
     attendances = db.relationship('Attendance', backref='student', lazy=True)
     exam_results = db.relationship('ExamResult', backref='student', lazy=True)
     fee_payments = db.relationship('FeePayment', backref='student', lazy=True)
+    invoices = db.relationship('Invoice', backref='student', lazy=True)
     sync_id = db.Column(db.String(36), default=lambda: str(uuid.uuid4()))
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
@@ -167,7 +170,7 @@ class Student(db.Model):
     @property
     def effective_fee_multiplier(self):
         """Return the multiplier (0 to 1) for how much fee this student pays."""
-        if self.scholarship_type == 'Full':
+        if self.fee_classification == 'Orphan' or self.scholarship_type == 'Full':
             return 0.0
         elif self.scholarship_type == 'Partial':
             return 1.0 - (self.scholarship_percentage / 100.0)
@@ -290,6 +293,9 @@ class FeeStructure(db.Model):
     academic_year_id = db.Column(db.Integer, db.ForeignKey('academic_year.id'))
     term_id = db.Column(db.Integer, db.ForeignKey('term.id'))
     tuition = db.Column(db.Float, default=0)
+    development_levy = db.Column(db.Float, default=0)
+    registration_fee = db.Column(db.Float, default=10)
+    textbook_levy = db.Column(db.Float, default=0)
     boarding = db.Column(db.Float, default=0)
     transport = db.Column(db.Float, default=0)
     lunch = db.Column(db.Float, default=0)
@@ -315,6 +321,33 @@ class FeePayment(db.Model):
     received_by = db.Column(db.Integer, db.ForeignKey('staff.id'))
     sync_id = db.Column(db.String(36), default=lambda: str(uuid.uuid4()))
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+class Invoice(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    invoice_number = db.Column(db.String(30), unique=True, nullable=False)
+    student_id = db.Column(db.Integer, db.ForeignKey('student.id'), nullable=False)
+    academic_year_id = db.Column(db.Integer, db.ForeignKey('academic_year.id'))
+    term_id = db.Column(db.Integer, db.ForeignKey('term.id'))
+    issue_date = db.Column(db.Date, default=date.today)
+    due_date = db.Column(db.Date)
+    subtotal = db.Column(db.Float, default=0.0)
+    discount_amount = db.Column(db.Float, default=0.0)
+    total_amount = db.Column(db.Float, default=0.0)
+    status = db.Column(db.String(20), default='Unpaid')  # Unpaid, Partially Paid, Paid, Cancelled
+    notes = db.Column(db.Text)
+    sync_id = db.Column(db.String(36), default=lambda: str(uuid.uuid4()))
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    items = db.relationship('InvoiceItem', backref='invoice', cascade='all, delete-orphan')
+    term = db.relationship('Term', backref='invoices', lazy=True)
+    academic_year = db.relationship('AcademicYear', backref='invoices', lazy=True)
+
+
+class InvoiceItem(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    invoice_id = db.Column(db.Integer, db.ForeignKey('invoice.id'), nullable=False)
+    description = db.Column(db.String(150), nullable=False)
+    amount = db.Column(db.Float, default=0.0)
 
 
 class LibraryBook(db.Model):
@@ -476,6 +509,9 @@ class FeeLevel(db.Model):
     code = db.Column(db.String(20), unique=True, nullable=False)  # ECD, JNR, OLV, ALV
     description = db.Column(db.Text)
     tuition = db.Column(db.Float, default=0)
+    development_levy = db.Column(db.Float, default=0)
+    registration_fee = db.Column(db.Float, default=10)
+    textbook_levy = db.Column(db.Float, default=0)
     boarding = db.Column(db.Float, default=0)
     transport = db.Column(db.Float, default=0)
     lunch = db.Column(db.Float, default=0)
@@ -996,13 +1032,13 @@ ROLE_NAV_SECTIONS = {
 # Which specific nav items each role can access (route endpoint keywords)
 ROLE_NAV_ITEMS = {
     'super_admin': ['dashboard', 'students_list', 'staff_list', 'attendance_dashboard', 'exams_list',
-                    'timetable_view', 'fees_dashboard', 'fee_levels_list', 'library_dashboard',
+                    'timetable_view', 'fees_dashboard', 'invoices_list', 'fee_levels_list', 'library_dashboard',
                     'transport_dashboard', 'hostel_dashboard', 'communication_dashboard',
                     'reports_dashboard', 'sync_dashboard', 'settings', 'appearance_settings',
                     'parent_portal', 'student_portal', 'user_management'],
-    'accountant': ['dashboard', 'fees_dashboard', 'fee_levels_list', 'reports_dashboard',
+    'accountant': ['dashboard', 'fees_dashboard', 'invoices_list', 'fee_levels_list', 'reports_dashboard',
                    'communication_dashboard', 'user_management'],
-    'bursar': ['dashboard', 'students_list', 'fees_dashboard', 'communication_dashboard',
+    'bursar': ['dashboard', 'students_list', 'fees_dashboard', 'invoices_list', 'communication_dashboard',
                'reports_dashboard'],
     'teacher': ['dashboard', 'students_list', 'attendance_dashboard', 'exams_list',
                 'timetable_view', 'library_dashboard', 'communication_dashboard', 'reports_dashboard'],
@@ -1083,6 +1119,165 @@ def generate_employee_number():
             last_num = 0
         return f"EMP{last_num + 1:04d}"
     return "EMP0001"
+
+
+def generate_invoice_number():
+    today = date.today()
+    prefix = f"INV{today.strftime('%Y%m')}"
+    last_invoice = Invoice.query.filter(
+        Invoice.invoice_number.like(f"{prefix}%")
+    ).order_by(Invoice.id.desc()).first()
+    if last_invoice:
+        last_num = int(last_invoice.invoice_number[-4:])
+        return f"{prefix}{last_num + 1:04d}"
+    return f"{prefix}0001"
+
+
+def get_student_fee_structure(student, term=None, ay=None):
+    if not term:
+        term = get_current_term()
+    if not ay:
+        ay = get_current_academic_year()
+    if not term or not ay:
+        return None
+    fs = None
+    level = None
+    if student.class_ and student.class_.level:
+        level_name = student.class_.level
+        fee_level_name = None
+        if is_primary_level(level_name):
+            if level_name.strip().lower().startswith('ecd'):
+                fee_level_name = 'ECD'
+            else:
+                fee_level_name = 'Junior'
+        else:
+            m = re.search(r'Form\s*(\d+)', level_name, re.IGNORECASE)
+            if m:
+                f = int(m.group(1))
+                if 1 <= f <= 4:
+                    fee_level_name = 'O Level'
+                elif f >= 5:
+                    fee_level_name = 'A Level'
+        level = FeeLevel.query.filter_by(name=fee_level_name).first() if fee_level_name else None
+        if level:
+            fs = FeeStructure.query.filter_by(
+                level_id=level.id,
+                academic_year_id=ay.id,
+                term_id=term.id
+            ).first()
+    if not fs and student.class_id:
+        fs = FeeStructure.query.filter_by(
+            class_id=student.class_id,
+            academic_year_id=ay.id,
+            term_id=term.id
+        ).first()
+    return fs or level
+
+
+def update_invoice_status(invoice):
+    if not invoice:
+        return
+    total_paid = db.session.query(db.func.sum(FeePayment.amount)).filter(
+        FeePayment.student_id == invoice.student_id,
+        FeePayment.term_id == invoice.term_id,
+        FeePayment.academic_year_id == invoice.academic_year_id
+    ).scalar() or 0.0
+    if invoice.total_amount <= 0 or total_paid >= invoice.total_amount:
+        invoice.status = 'Paid'
+    elif total_paid > 0:
+        invoice.status = 'Partially Paid'
+    else:
+        invoice.status = 'Unpaid'
+
+
+def update_invoice_statuses_for_student(student_id, term_id=None, academic_year_id=None):
+    query = Invoice.query.filter_by(student_id=student_id)
+    if term_id:
+        query = query.filter_by(term_id=term_id)
+    if academic_year_id:
+        query = query.filter_by(academic_year_id=academic_year_id)
+    invoices = query.all()
+    for inv in invoices:
+        update_invoice_status(inv)
+
+
+def generate_student_invoice(student, term=None, academic_year=None):
+    """Generate or refresh an invoice for a student for the given term/academic year."""
+    if not term:
+        term = get_current_term()
+    if not academic_year:
+        academic_year = get_current_academic_year()
+    if not term or not academic_year:
+        return None
+    
+    existing = Invoice.query.filter_by(
+        student_id=student.id,
+        term_id=term.id,
+        academic_year_id=academic_year.id
+    ).first()
+
+    source = get_student_fee_structure(student, term, academic_year)
+    if not source and not existing:
+        return None
+
+    items_data = []
+    if source:
+        tuition = getattr(source, 'tuition', 0.0) or 0.0
+        dev_levy = getattr(source, 'development_levy', 0.0) or 0.0
+        if tuition > 0: items_data.append(('Tuition Fee', tuition))
+        if dev_levy > 0: items_data.append(('Development Levy', dev_levy))
+
+        # Check once-off registration fee and textbook levy for new learners
+        if getattr(student, 'is_new_learner', True) and not getattr(student, 'billed_once_off_levies', False):
+            reg_fee = getattr(source, 'registration_fee', 10.0) or 10.0
+            tb_levy = getattr(source, 'textbook_levy', 0.0) or 0.0
+            if reg_fee > 0: items_data.append(('Registration Fee (Once-off)', reg_fee))
+            if tb_levy > 0: items_data.append(('Textbook Levy (Once-off)', tb_levy))
+            student.billed_once_off_levies = True
+
+        # Keep legacy optional fees if explicitly greater than 0
+        if getattr(source, 'boarding', 0.0) and source.boarding > 0: items_data.append(('Boarding Fee', source.boarding))
+        if getattr(source, 'transport', 0.0) and source.transport > 0: items_data.append(('Transport Fee', source.transport))
+        if getattr(source, 'lunch', 0.0) and source.lunch > 0: items_data.append(('Lunch & Meals', source.lunch))
+        if getattr(source, 'library', 0.0) and source.library > 0: items_data.append(('Library Levy', source.library))
+        if getattr(source, 'technology', 0.0) and source.technology > 0: items_data.append(('Technology Levy', source.technology))
+        if getattr(source, 'sports', 0.0) and source.sports > 0: items_data.append(('Sports & Activities', source.sports))
+        if getattr(source, 'other', 0.0) and source.other > 0: items_data.append(('Other Levies', source.other))
+        if not items_data and getattr(source, 'total', 0.0) and source.total > 0:
+            items_data.append(('General Term Fee', source.total))
+    
+    subtotal = sum(amt for desc, amt in items_data)
+    multiplier = student.effective_fee_multiplier
+    discount = subtotal * (1.0 - multiplier)
+    total = subtotal - discount
+
+    if existing:
+        existing.subtotal = subtotal
+        existing.discount_amount = discount
+        existing.total_amount = total
+        InvoiceItem.query.filter_by(invoice_id=existing.id).delete()
+        for desc, amt in items_data:
+            db.session.add(InvoiceItem(invoice_id=existing.id, description=desc, amount=amt))
+        update_invoice_status(existing)
+        return existing
+
+    inv = Invoice(
+        invoice_number=generate_invoice_number(),
+        student_id=student.id,
+        academic_year_id=academic_year.id,
+        term_id=term.id,
+        issue_date=date.today(),
+        due_date=term.end_date if term and term.end_date else date.today(),
+        subtotal=subtotal,
+        discount_amount=discount,
+        total_amount=total
+    )
+    db.session.add(inv)
+    db.session.flush()
+    for desc, amt in items_data:
+        db.session.add(InvoiceItem(invoice_id=inv.id, description=desc, amount=amt))
+    update_invoice_status(inv)
+    return inv
 
 
 def log_sync(entity_type, entity_id, action, data=None):
@@ -1278,6 +1473,8 @@ def student_add():
                     student.photo = f"uploads/{filename}"
 
         db.session.add(student)
+        db.session.flush()
+        generate_student_invoice(student)
 
         # NOTE: Students do NOT get user accounts.
         # They access the system via the Student Portal linked to their parent's account.
@@ -1393,6 +1590,7 @@ def student_edit(id):
                     file.save(filepath)
                     student.photo = f"uploads/{filename}"
 
+        generate_student_invoice(student)
         db.session.commit()
         log_sync('Student', student.id, 'UPDATE')
         flash('Student updated successfully.', 'success')
@@ -1612,10 +1810,26 @@ def fees_dashboard():
             FeePayment.academic_year_id == ay.id
         ).scalar() or 0
 
+    invoiced_total = 0
+    invoiced_discount = 0
+    invoiced_net = 0
+    invoices_list = []
+    uninvoiced_count = 0
+    term_payments = []
+    if term and ay:
+        invoices_list = Invoice.query.filter_by(term_id=term.id, academic_year_id=ay.id).all()
+        invoiced_total = sum(inv.subtotal for inv in invoices_list)
+        invoiced_discount = sum(inv.discount_amount for inv in invoices_list)
+        invoiced_net = sum(inv.total_amount for inv in invoices_list)
+        
+        active_students = Student.query.filter_by(status='Active').all()
+        invoiced_student_ids = {inv.student_id for inv in invoices_list}
+        uninvoiced_count = len([s for s in active_students if s.id not in invoiced_student_ids])
+        term_payments = FeePayment.query.filter_by(term_id=term.id, academic_year_id=ay.id).all()
+
     # Build level-based fee summary
     fee_levels = FeeLevel.query.order_by(FeeLevel.id).all()
     for fl in fee_levels:
-        # Get classes for this level using smart mapping
         if fl.name == 'ECD':
             level_classes = Class.query.filter(Class.level.ilike('ECD%')).all()
         elif fl.name == 'Junior':
@@ -1623,13 +1837,11 @@ def fees_dashboard():
                 db.or_(Class.level.ilike('Grade %'), Class.level.ilike('Gr %'))
             ).all()
         elif fl.name == 'O Level':
-            # Form 1-4
             all_classes = Class.query.filter(Class.level.ilike('Form %')).all()
             level_classes = [c for c in all_classes
                             if re.search(r'Form\s*(\d+)', c.level or '', re.IGNORECASE)
                             and 1 <= int(re.search(r'Form\s*(\d+)', c.level, re.IGNORECASE).group(1)) <= 4]
         elif fl.name == 'A Level':
-            # Form 5-6
             all_classes = Class.query.filter(Class.level.ilike('Form %')).all()
             level_classes = [c for c in all_classes
                             if re.search(r'Form\s*(\d+)', c.level or '', re.IGNORECASE)
@@ -1640,7 +1852,12 @@ def fees_dashboard():
         student_count = Student.query.filter(
             Student.class_id.in_(class_ids), Student.status == 'Active'
         ).count() if class_ids else 0
-        # Get fee structures for this level
+        
+        level_invoices = [inv for inv in invoices_list if inv.student and inv.student.class_id in class_ids]
+        billed_amount = sum(inv.total_amount for inv in level_invoices)
+        level_payments = [p for p in term_payments if p.student and p.student.class_id in class_ids]
+        collected_amount = sum(p.amount for p in level_payments)
+
         level_structures = FeeStructure.query.filter_by(
             level_id=fl.id,
             academic_year_id=ay.id if ay else None,
@@ -1649,6 +1866,8 @@ def fees_dashboard():
         level_fee_summary.append({
             'level': fl,
             'student_count': student_count,
+            'billed_amount': billed_amount,
+            'collected_amount': collected_amount,
             'structures': level_structures,
         })
 
@@ -1658,6 +1877,9 @@ def fees_dashboard():
                            total_scholarships=total_scholarships,
                            net_expected=net_expected,
                            total_collected=total_collected,
+                           invoiced_net=invoiced_net,
+                           uninvoiced_count=uninvoiced_count,
+                           invoices_count=len(invoices_list),
                            scholarship_summary=scholarship_summary,
                            current_term=term,
                            current_ay=ay,
@@ -1737,6 +1959,8 @@ def fee_pay():
             received_by=session.get('user_id'),
         )
         db.session.add(payment)
+        db.session.flush()
+        update_invoice_statuses_for_student(payment.student_id, payment.term_id, payment.academic_year_id)
         db.session.commit()
         log_sync('FeePayment', payment.id, 'CREATE', {'receipt': receipt})
         flash(f'Payment recorded successfully. Receipt: {receipt}', 'success')
@@ -1780,6 +2004,192 @@ def fee_payments():
                            payments=payments,
                            search=search,
                            method_filter=method_filter)
+
+
+@app.route('/fees/invoices')
+@login_required
+@role_required('super_admin', 'accountant', 'bursar')
+def invoices_list():
+    page = request.args.get('page', 1, type=int)
+    search = request.args.get('search', '')
+    status_filter = request.args.get('status', '')
+    class_filter = request.args.get('class_id', '', type=int)
+
+    term = get_current_term()
+    ay = get_current_academic_year()
+
+    query = Invoice.query
+    if search:
+        query = query.join(Student).filter(db.or_(
+            Student.first_name.ilike(f'%{search}%'),
+            Student.last_name.ilike(f'%{search}%'),
+            Student.admission_number.ilike(f'%{search}%'),
+            Invoice.invoice_number.ilike(f'%{search}%')
+        ))
+    if status_filter:
+        query = query.filter(Invoice.status == status_filter)
+    if class_filter:
+        if not search: query = query.join(Student)
+        query = query.filter(Student.class_id == class_filter)
+
+    invoices = query.order_by(Invoice.created_at.desc()).paginate(
+        page=page, per_page=20, error_out=False)
+    
+    classes = Class.query.order_by(Class.name).all()
+    
+    active_students = Student.query.filter_by(status='Active').all()
+    invoiced_student_ids = {inv.student_id for inv in Invoice.query.filter_by(term_id=term.id if term else None, academic_year_id=ay.id if ay else None).all()}
+    uninvoiced_count = len([s for s in active_students if s.id not in invoiced_student_ids])
+
+    return render_template('fees/invoices.html',
+                           invoices=invoices,
+                           search=search,
+                           status_filter=status_filter,
+                           class_filter=class_filter,
+                           classes=classes,
+                           uninvoiced_count=uninvoiced_count,
+                           term=term,
+                           ay=ay)
+
+
+@app.route('/fees/invoices/batch-generate', methods=['POST'])
+@login_required
+@role_required('super_admin', 'accountant', 'bursar')
+def invoices_batch_generate():
+    term = get_current_term()
+    ay = get_current_academic_year()
+    if not term or not ay:
+        flash('No current academic year or term configured.', 'danger')
+        return redirect(url_for('invoices_list'))
+
+    active_students = Student.query.filter_by(status='Active').all()
+    count = 0
+    for stu in active_students:
+        inv = generate_student_invoice(stu, term, ay)
+        if inv:
+            count += 1
+    db.session.commit()
+    flash(f'Successfully processed/generated invoices for {count} active students.', 'success')
+    return redirect(url_for('invoices_list'))
+
+
+@app.route('/fees/invoices/<int:id>')
+@login_required
+@role_required('super_admin', 'accountant', 'bursar', 'teacher')
+def invoice_view(id):
+    invoice = Invoice.query.get_or_404(id)
+    update_invoice_status(invoice)
+    db.session.commit()
+    payments = FeePayment.query.filter_by(
+        student_id=invoice.student_id,
+        term_id=invoice.term_id,
+        academic_year_id=invoice.academic_year_id
+    ).order_by(FeePayment.payment_date.desc()).all()
+    total_paid = sum(p.amount for p in payments)
+    balance = max(0.0, invoice.total_amount - total_paid)
+    return render_template('fees/invoice_view.html',
+                           invoice=invoice,
+                           payments=payments,
+                           total_paid=total_paid,
+                           balance=balance)
+
+
+@app.route('/fees/invoices/<int:id>/pdf')
+@login_required
+def invoice_pdf(id):
+    invoice = Invoice.query.get_or_404(id)
+    update_invoice_status(invoice)
+    db.session.commit()
+    buf = _generate_invoice_pdf(invoice)
+    return send_file(buf, as_attachment=True, download_name=f"invoice_{invoice.invoice_number}.pdf", mimetype='application/pdf')
+
+
+@app.route('/fees/invoices/export-zip')
+@login_required
+@role_required('super_admin', 'accountant', 'bursar')
+def invoices_export_zip():
+    import zipfile
+    level_filter = request.args.get('level', '')
+    term = get_current_term()
+    ay = get_current_academic_year()
+
+    query = Invoice.query
+    if term and ay:
+        query = query.filter_by(term_id=term.id, academic_year_id=ay.id)
+    
+    if level_filter:
+        query = query.join(Student).join(Class)
+        if level_filter == 'ECD':
+            query = query.filter(Class.level.ilike('ECD%'))
+        elif level_filter == 'Junior':
+            query = query.filter(db.or_(Class.level.ilike('Grade %'), Class.level.ilike('Gr %')))
+        elif level_filter == 'O Level':
+            query = query.filter(Class.level.ilike('Form 1%') | Class.level.ilike('Form 2%') | Class.level.ilike('Form 3%') | Class.level.ilike('Form 4%'))
+        elif level_filter == 'A Level':
+            query = query.filter(Class.level.ilike('Form 5%') | Class.level.ilike('Form 6%'))
+
+    invoices = query.all()
+    if not invoices:
+        flash('No invoices found to export for the selected filter.', 'warning')
+        return redirect(url_for('invoices_list'))
+
+    zip_buf = io.BytesIO()
+    with zipfile.ZipFile(zip_buf, 'w', zipfile.ZIP_DEFLATED) as zf:
+        for inv in invoices:
+            pdf_buf = _generate_invoice_pdf(inv)
+            filename = f"Invoice_{inv.invoice_number}_{inv.student.admission_number}.pdf"
+            zf.writestr(filename, pdf_buf.getvalue())
+    zip_buf.seek(0)
+    zip_name = f"Invoices_{level_filter or 'All'}_{term.name if term else 'Term'}.zip"
+    return send_file(zip_buf, as_attachment=True, download_name=zip_name, mimetype='application/zip')
+
+
+@app.route('/fees/invoices/export-bulk-pdf')
+@login_required
+@role_required('super_admin', 'accountant', 'bursar')
+def invoices_export_bulk_pdf():
+    level_filter = request.args.get('level', '')
+    term = get_current_term()
+    ay = get_current_academic_year()
+
+    query = Invoice.query
+    if term and ay:
+        query = query.filter_by(term_id=term.id, academic_year_id=ay.id)
+    
+    if level_filter:
+        query = query.join(Student).join(Class)
+        if level_filter == 'ECD':
+            query = query.filter(Class.level.ilike('ECD%'))
+        elif level_filter == 'Junior':
+            query = query.filter(db.or_(Class.level.ilike('Grade %'), Class.level.ilike('Gr %')))
+        elif level_filter == 'O Level':
+            query = query.filter(Class.level.ilike('Form 1%') | Class.level.ilike('Form 2%') | Class.level.ilike('Form 3%') | Class.level.ilike('Form 4%'))
+        elif level_filter == 'A Level':
+            query = query.filter(Class.level.ilike('Form 5%') | Class.level.ilike('Form 6%'))
+
+    invoices = query.all()
+    if not invoices:
+        flash('No invoices found to export for the selected filter.', 'warning')
+        return redirect(url_for('invoices_list'))
+
+    pdf_buf = _generate_combined_invoices_pdf(invoices)
+    pdf_name = f"Bulk_Invoices_{level_filter or 'All'}_{term.name if term else 'Term'}.pdf"
+    return send_file(pdf_buf, as_attachment=True, download_name=pdf_name, mimetype='application/pdf')
+
+
+@app.route('/fees/invoices/generate/<int:student_id>', methods=['POST'])
+@login_required
+@role_required('super_admin', 'accountant', 'bursar')
+def invoice_generate_on_demand(student_id):
+    student = Student.query.get_or_404(student_id)
+    inv = generate_student_invoice(student)
+    db.session.commit()
+    if inv:
+        flash(f'Invoice {inv.invoice_number} successfully generated/updated for {student.first_name} {student.last_name}.', 'success')
+        return redirect(url_for('invoice_view', id=inv.id))
+    else:
+        flash('Could not generate invoice. Make sure student is assigned to a class or level with defined fees.', 'warning')
+        return redirect(url_for('student_view', id=student_id))
 
 
 @app.route('/fees/balance/<int:student_id>')
@@ -2860,6 +3270,7 @@ def students_bulk_import():
             headers = [str(cell.value).strip().lower() if cell.value else '' for cell in ws[1]]
             created = 0
             errors = []
+            is_first_import = (SyncSetting.get('initial_bulk_import_done') != 'true')
             for row_idx, row in enumerate(ws.iter_rows(min_row=2, values_only=True), start=2):
                 try:
                     row_data = dict(zip(headers, [str(v).strip() if v else '' for v in row]))
@@ -2908,17 +3319,23 @@ def students_bulk_import():
                         scholarship_percentage=float(row_data.get('scholarship_percentage', 0) or 0),
                         scholarship_sponsor=row_data.get('scholarship_sponsor', '').strip() or None,
                         scholarship_notes=row_data.get('scholarship_notes', '').strip() or None,
+                        is_new_learner=not is_first_import,
+                        billed_once_off_levies=is_first_import,
                     )
                     if student.fee_classification == 'Staff Scholarship' and row_data.get('staff_employee_number'):
                         staff_member = Staff.query.filter_by(employee_number=row_data.get('staff_employee_number').strip()).first()
                         if staff_member:
                             student.scholarship_staff_id = staff_member.id
                     db.session.add(student)
+                    db.session.flush()
+                    generate_student_invoice(student)
                     # NOTE: Students do NOT get user accounts.
                     # They access the system via the Student Portal linked to their parent's account.
                     created += 1
                 except Exception as e:
                     errors.append(f"Row {row_idx}: {str(e)}")
+            if created > 0 and is_first_import:
+                SyncSetting.set('initial_bulk_import_done', 'true')
             db.session.commit()
             msg = f'Successfully imported {created} students.'
             if errors:
@@ -3344,6 +3761,9 @@ def fee_levels_list():
 def fee_level_add():
     if request.method == 'POST':
         tuition = float(request.form.get('tuition', 0))
+        dev_levy = float(request.form.get('development_levy', 0))
+        reg_fee = float(request.form.get('registration_fee', 10))
+        tb_levy = float(request.form.get('textbook_levy', 0))
         boarding = float(request.form.get('boarding', 0))
         transport = float(request.form.get('transport', 0))
         lunch = float(request.form.get('lunch', 0))
@@ -3351,12 +3771,15 @@ def fee_level_add():
         technology = float(request.form.get('technology', 0))
         sports = float(request.form.get('sports', 0))
         other = float(request.form.get('other', 0))
-        total = tuition + boarding + transport + lunch + library + technology + sports + other
+        total = tuition + dev_levy + boarding + transport + lunch + library + technology + sports + other
         fl = FeeLevel(
             name=request.form.get('name'),
             code=request.form.get('code'),
             description=request.form.get('description'),
             tuition=tuition,
+            development_levy=dev_levy,
+            registration_fee=reg_fee,
+            textbook_levy=tb_levy,
             boarding=boarding,
             transport=transport,
             lunch=lunch,
@@ -3383,6 +3806,9 @@ def fee_level_edit(id):
         fl.code = request.form.get('code', fl.code)
         fl.description = request.form.get('description')
         fl.tuition = float(request.form.get('tuition', 0))
+        fl.development_levy = float(request.form.get('development_levy', 0))
+        fl.registration_fee = float(request.form.get('registration_fee', 10))
+        fl.textbook_levy = float(request.form.get('textbook_levy', 0))
         fl.boarding = float(request.form.get('boarding', 0))
         fl.transport = float(request.form.get('transport', 0))
         fl.lunch = float(request.form.get('lunch', 0))
@@ -3390,7 +3816,7 @@ def fee_level_edit(id):
         fl.technology = float(request.form.get('technology', 0))
         fl.sports = float(request.form.get('sports', 0))
         fl.other = float(request.form.get('other', 0))
-        fl.total = (fl.tuition + fl.boarding + fl.transport + fl.lunch +
+        fl.total = (fl.tuition + fl.development_levy + fl.boarding + fl.transport + fl.lunch +
                     fl.library + fl.technology + fl.sports + fl.other)
         db.session.commit()
         flash('Fee level updated.', 'success')
@@ -3564,6 +3990,149 @@ def _generate_receipt_pdf(payment):
     story.append(Paragraph("Thank you for your payment!", ParagraphStyle('Thanks', parent=styles['Normal'], fontSize=8, alignment=TA_CENTER, textColor=HexColor('#6b7280'))))
     story.append(Paragraph("Excel Group of Schools v2.0.0 — Valentine T Mabheka", ParagraphStyle('Footer', parent=styles['Normal'], fontSize=7, alignment=TA_CENTER, textColor=HexColor('#9ca3af'))))
 
+    doc.build(story)
+    buf.seek(0)
+    return buf
+
+
+def _build_invoice_story(invoice, styles, theme):
+    from reportlab.lib.units import mm
+    from reportlab.lib.colors import HexColor
+    from reportlab.platypus import Paragraph, Spacer, Table, TableStyle, HRFlowable
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.lib.enums import TA_CENTER, TA_RIGHT
+
+    title_style = ParagraphStyle('TitleInv', parent=styles['Title'], fontSize=16, textColor=HexColor(theme.get('primary_color', '#1a5632')))
+    subtitle_style = ParagraphStyle('SubInv', parent=styles['Normal'], fontSize=10, alignment=TA_CENTER, textColor=HexColor('#6b7280'))
+    label_style = ParagraphStyle('LabelInv', parent=styles['Normal'], fontSize=10, textColor=HexColor('#6b7280'))
+    value_style = ParagraphStyle('ValueInv', parent=styles['Normal'], fontSize=10, fontName='Helvetica-Bold')
+    header_style = ParagraphStyle('HeaderInv', parent=styles['Normal'], fontSize=10, fontName='Helvetica-Bold', textColor=HexColor('#ffffff'))
+    item_desc_style = ParagraphStyle('ItemDescInv', parent=styles['Normal'], fontSize=10)
+    item_amt_style = ParagraphStyle('ItemAmtInv', parent=styles['Normal'], fontSize=10, alignment=TA_RIGHT)
+
+    story = []
+    school_name = theme.get('school_name', 'Excel Group of Schools')
+    story.append(Paragraph(school_name, title_style))
+    story.append(Paragraph(theme.get('school_motto', ''), subtitle_style))
+    story.append(Spacer(1, 5*mm))
+    story.append(HRFlowable(width="100%", thickness=1.5, color=HexColor(theme.get('primary_color', '#1a5632'))))
+    story.append(Spacer(1, 5*mm))
+    story.append(Paragraph("OFFICIAL STUDENT FEE INVOICE", ParagraphStyle('CenterInv', parent=styles['Normal'], fontSize=13, alignment=TA_CENTER, fontName='Helvetica-Bold', textColor=HexColor(theme.get('primary_color', '#1a5632')))))
+    story.append(Spacer(1, 6*mm))
+
+    student = invoice.student
+    meta_data = [
+        [Paragraph('Invoice No:', label_style), Paragraph(invoice.invoice_number, value_style),
+         Paragraph('Issue Date:', label_style), Paragraph(invoice.issue_date.strftime('%d %B %Y') if invoice.issue_date else '', value_style)],
+        [Paragraph('Student Name:', label_style), Paragraph(f"{student.first_name} {student.last_name}", value_style),
+         Paragraph('Due Date:', label_style), Paragraph(invoice.due_date.strftime('%d %B %Y') if invoice.due_date else '', value_style)],
+        [Paragraph('Admission No:', label_style), Paragraph(student.admission_number, value_style),
+         Paragraph('Term / Year:', label_style), Paragraph(f"{invoice.term.name if invoice.term else ''} ({invoice.academic_year.name if invoice.academic_year else ''})", value_style)],
+        [Paragraph('Class:', label_style), Paragraph(student.class_.name if student.class_ else 'Unassigned', value_style),
+         Paragraph('Status:', label_style), Paragraph(invoice.status, value_style)]
+    ]
+    meta_table = Table(meta_data, colWidths=[30*mm, 55*mm, 28*mm, 55*mm])
+    meta_table.setStyle(TableStyle([
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 4)
+    ]))
+    story.append(meta_table)
+    story.append(Spacer(1, 6*mm))
+
+    items_header = [Paragraph('<b>Description</b>', header_style), Paragraph('<b>Amount ($)</b>', ParagraphStyle('RHead', parent=header_style, alignment=TA_RIGHT))]
+    items_rows = [items_header]
+    for item in invoice.items:
+        items_rows.append([
+            Paragraph(item.description, item_desc_style),
+            Paragraph(f"${item.amount:,.2f}", item_amt_style)
+        ])
+    if len(items_rows) == 1:
+        items_rows.append([Paragraph('General Term Fees', item_desc_style), Paragraph(f"${invoice.subtotal:,.2f}", item_amt_style)])
+
+    items_table = Table(items_rows, colWidths=[120*mm, 48*mm])
+    items_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), HexColor(theme.get('primary_color', '#1a5632'))),
+        ('TEXTCOLOR', (0, 0), (-1, 0), HexColor('#ffffff')),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+        ('TOPPADDING', (0, 0), (-1, -1), 6),
+        ('GRID', (0, 0), (-1, -1), 0.5, HexColor('#e5e7eb')),
+    ]))
+    story.append(items_table)
+    story.append(Spacer(1, 4*mm))
+
+    total_paid = db.session.query(db.func.sum(FeePayment.amount)).filter(
+        FeePayment.student_id == invoice.student_id,
+        FeePayment.term_id == invoice.term_id,
+        FeePayment.academic_year_id == invoice.academic_year_id
+    ).scalar() or 0.0
+    balance = max(0.0, invoice.total_amount - total_paid)
+
+    summary_data = [
+        [Paragraph('Subtotal:', label_style), Paragraph(f"${invoice.subtotal:,.2f}", value_style)],
+    ]
+    if invoice.discount_amount > 0:
+        summary_data.append([Paragraph(f'Scholarship Discount ({student.fee_classification}):', label_style), Paragraph(f"-${invoice.discount_amount:,.2f}", ParagraphStyle('DiscVal', parent=value_style, textColor=HexColor('#dc2626')))])
+    summary_data.extend([
+        [Paragraph('<b>Net Invoice Total:</b>', ParagraphStyle('BLabel', parent=label_style, fontName='Helvetica-Bold', fontSize=11)),
+         Paragraph(f"<b>${invoice.total_amount:,.2f}</b>", ParagraphStyle('BVal', parent=value_style, fontSize=12, alignment=TA_RIGHT, textColor=HexColor(theme.get('primary_color', '#1a5632'))))],
+        [Paragraph('Amount Paid to Date:', label_style), Paragraph(f"${total_paid:,.2f}", value_style)],
+        [Paragraph('<b>Current Balance Due:</b>', ParagraphStyle('BalLabel', parent=label_style, fontName='Helvetica-Bold', fontSize=11)),
+         Paragraph(f"<b>${balance:,.2f}</b>", ParagraphStyle('BalVal', parent=value_style, fontSize=12, alignment=TA_RIGHT, textColor=HexColor('#b91c1c' if balance > 0 else '#15803d')))]
+    ])
+    summary_table = Table(summary_data, colWidths=[120*mm, 48*mm])
+    summary_table.setStyle(TableStyle([
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
+        ('LINEABOVE', (0, -3), (-1, -3), 1, HexColor(theme.get('primary_color', '#1a5632'))),
+        ('LINEABOVE', (0, -1), (-1, -1), 1, HexColor('#d1d5db')),
+    ]))
+    story.append(summary_table)
+    story.append(Spacer(1, 10*mm))
+
+    story.append(HRFlowable(width="100%", thickness=0.5, color=HexColor('#d1d5db')))
+    story.append(Spacer(1, 3*mm))
+    story.append(Paragraph("Please ensure payments are completed on or before the due date. Thank you!", ParagraphStyle('ThanksInv', parent=styles['Normal'], fontSize=9, alignment=TA_CENTER, textColor=HexColor('#6b7280'))))
+    story.append(Spacer(1, 2*mm))
+    story.append(Paragraph("Excel Group of Schools v2.0.0 — Valentine T Mabheka", ParagraphStyle('FooterInv', parent=styles['Normal'], fontSize=8, alignment=TA_CENTER, textColor=HexColor('#9ca3af'))))
+    return story
+
+
+def _generate_invoice_pdf(invoice):
+    """Generate a PDF student fee invoice."""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.units import mm
+    from reportlab.platypus import SimpleDocTemplate
+    from reportlab.lib.styles import getSampleStyleSheet
+
+    theme = get_theme()
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=20*mm, rightMargin=20*mm,
+                            topMargin=20*mm, bottomMargin=20*mm)
+    styles = getSampleStyleSheet()
+    story = _build_invoice_story(invoice, styles, theme)
+    doc.build(story)
+    buf.seek(0)
+    return buf
+
+
+def _generate_combined_invoices_pdf(invoices):
+    """Generate a combined multi-page PDF containing all specified invoices."""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.units import mm
+    from reportlab.platypus import SimpleDocTemplate, PageBreak
+    from reportlab.lib.styles import getSampleStyleSheet
+
+    theme = get_theme()
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=20*mm, rightMargin=20*mm,
+                            topMargin=20*mm, bottomMargin=20*mm)
+    styles = getSampleStyleSheet()
+    story = []
+    for idx, inv in enumerate(invoices):
+        story.extend(_build_invoice_story(inv, styles, theme))
+        if idx < len(invoices) - 1:
+            story.append(PageBreak())
     doc.build(story)
     buf.seek(0)
     return buf
@@ -4702,6 +5271,24 @@ def init_db():
     """Create database tables and seed initial data."""
     db.create_all()
 
+    # Ensure SQLite schema has new columns if migrating from existing db
+    with db.engine.connect() as conn:
+        for table, col, col_type, def_val in [
+            ('fee_level', 'development_levy', 'FLOAT', '0'),
+            ('fee_level', 'registration_fee', 'FLOAT', '10'),
+            ('fee_level', 'textbook_levy', 'FLOAT', '0'),
+            ('fee_structure', 'development_levy', 'FLOAT', '0'),
+            ('fee_structure', 'registration_fee', 'FLOAT', '10'),
+            ('fee_structure', 'textbook_levy', 'FLOAT', '0'),
+            ('student', 'is_new_learner', 'BOOLEAN', '1'),
+            ('student', 'billed_once_off_levies', 'BOOLEAN', '0'),
+        ]:
+            try:
+                conn.execute(db.text(f"ALTER TABLE {table} ADD COLUMN {col} {col_type} DEFAULT {def_val}"))
+                conn.commit()
+            except Exception:
+                pass
+
     # Create admin user if not exists
     if not User.query.filter_by(username='admin').first():
         admin = User(username='admin', role='super_admin')
@@ -4785,20 +5372,36 @@ def init_db():
     # Create default fee levels
     if not FeeLevel.query.first():
         fee_levels_data = [
-            ('ECD', 'ECD', 'Early Childhood Development (ECD A & B)', 150, 0, 50, 30, 0, 10, 10, 0),
-            ('Junior', 'JNR', 'Junior School (Grade 1 to Grade 7)', 250, 0, 60, 40, 0, 15, 15, 0),
-            ('O Level', 'OLV', 'O Level (Form 1 to Form 4)', 350, 100, 70, 50, 20, 20, 20, 10),
-            ('A Level', 'ALV', 'A Level (Form 5 to Form 6)', 450, 120, 80, 60, 25, 25, 25, 15),
+            ('ECD', 'ECD', 'Early Childhood Development (ECD A & B)', 150.0, 0.0, 10.0, 56.0),
+            ('Junior', 'JNR', 'Junior School (Grade 1 to Grade 7)', 100.0, 0.0, 10.0, 126.0),
+            ('O Level', 'OLV', 'O Level (Form 1 to Form 4)', 100.0, 30.0, 10.0, 56.0),
+            ('A Level', 'ALV', 'A Level (Form 5 to Form 6)', 150.0, 30.0, 10.0, 45.0),
         ]
-        for name, code, desc, tuition, boarding, transport, lunch, library, tech, sports, other in fee_levels_data:
-            total = tuition + boarding + transport + lunch + library + tech + sports + other
+        for name, code, desc, tuition, dev_levy, reg_fee, tb_levy in fee_levels_data:
+            total = tuition + dev_levy
             fl = FeeLevel(
                 name=name, code=code, description=desc,
-                tuition=tuition, boarding=boarding, transport=transport,
-                lunch=lunch, library=library, technology=tech,
-                sports=sports, other=other, total=total,
+                tuition=tuition, development_levy=dev_levy,
+                registration_fee=reg_fee, textbook_levy=tb_levy,
+                total=total,
             )
             db.session.add(fl)
+
+    # Ensure default fee levels have correct amounts if updating existing db
+    defaults_map = {
+        'ECD': (150.0, 0.0, 10.0, 56.0),
+        'Junior': (100.0, 0.0, 10.0, 126.0),
+        'O Level': (100.0, 30.0, 10.0, 56.0),
+        'A Level': (150.0, 30.0, 10.0, 45.0),
+    }
+    for name, (tuition, dev_levy, reg_fee, tb_levy) in defaults_map.items():
+        fl = FeeLevel.query.filter_by(name=name).first()
+        if fl and (fl.tuition != tuition or fl.development_levy != dev_levy or fl.registration_fee != reg_fee or fl.textbook_levy != tb_levy or fl.total != tuition + dev_levy):
+            fl.tuition = tuition
+            fl.development_levy = dev_levy
+            fl.registration_fee = reg_fee
+            fl.textbook_levy = tb_levy
+            fl.total = tuition + dev_levy
 
     db.session.commit()
 

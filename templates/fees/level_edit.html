@@ -9,7 +9,7 @@
 
 <form method="POST">
 <div class="card">
-    <div class="card-header"><h3>Fee Level Details</h3></div>
+    <div class="card-header"><h3>Fee Level Details & Amounts</h3></div>
     <div class="card-body">
         <div class="form-grid">
             <div class="form-group">
@@ -25,17 +25,43 @@
             <label>Description</label>
             <input type="text" name="description" class="form-control" value="{{ fee_level.description or '' }}">
         </div>
+        
         <hr style="margin:20px 0;">
-        <h4 style="margin-bottom:16px;">Fee Components (USD per term)</h4>
+        <h4 style="margin-bottom:12px; color:var(--primary);">Recurring Term Fees (Billed Every Term to All Students)</h4>
         <div class="form-grid">
-            <div class="form-group"><label>Tuition</label><input type="number" name="tuition" class="form-control" step="0.01" value="{{ fee_level.tuition }}"></div>
-            <div class="form-group"><label>Boarding</label><input type="number" name="boarding" class="form-control" step="0.01" value="{{ fee_level.boarding }}"></div>
-            <div class="form-group"><label>Transport</label><input type="number" name="transport" class="form-control" step="0.01" value="{{ fee_level.transport }}"></div>
-            <div class="form-group"><label>Lunch</label><input type="number" name="lunch" class="form-control" step="0.01" value="{{ fee_level.lunch }}"></div>
-            <div class="form-group"><label>Library</label><input type="number" name="library" class="form-control" step="0.01" value="{{ fee_level.library }}"></div>
-            <div class="form-group"><label>Technology</label><input type="number" name="technology" class="form-control" step="0.01" value="{{ fee_level.technology }}"></div>
-            <div class="form-group"><label>Sports</label><input type="number" name="sports" class="form-control" step="0.01" value="{{ fee_level.sports }}"></div>
-            <div class="form-group"><label>Other</label><input type="number" name="other" class="form-control" step="0.01" value="{{ fee_level.other }}"></div>
+            <div class="form-group">
+                <label>Tuition Fee ($ per term)</label>
+                <input type="number" name="tuition" class="form-control" step="0.01" value="{{ fee_level.tuition or 0 }}">
+            </div>
+            <div class="form-group">
+                <label>Development Levy ($ per term)</label>
+                <input type="number" name="development_levy" class="form-control" step="0.01" value="{{ fee_level.development_levy or 0 }}">
+            </div>
+        </div>
+
+        <hr style="margin:20px 0;">
+        <h4 style="margin-bottom:12px; color:#d97706;">Once-Off Levies (Billed Only to New Students Added After First Bulk Import)</h4>
+        <div class="form-grid">
+            <div class="form-group">
+                <label>Registration Fee ($ once-off)</label>
+                <input type="number" name="registration_fee" class="form-control" step="0.01" value="{{ fee_level.registration_fee if fee_level.registration_fee is not none else 10 }}">
+            </div>
+            <div class="form-group">
+                <label>Textbook Levy ($ once-off)</label>
+                <input type="number" name="textbook_levy" class="form-control" step="0.01" value="{{ fee_level.textbook_levy or 0 }}">
+            </div>
+        </div>
+
+        <hr style="margin:20px 0;">
+        <h4 style="margin-bottom:12px; color:var(--text-light); font-size:14px;">Optional / Additional Fees ($ per term)</h4>
+        <div class="form-grid">
+            <div class="form-group"><label>Boarding</label><input type="number" name="boarding" class="form-control" step="0.01" value="{{ fee_level.boarding or 0 }}"></div>
+            <div class="form-group"><label>Transport</label><input type="number" name="transport" class="form-control" step="0.01" value="{{ fee_level.transport or 0 }}"></div>
+            <div class="form-group"><label>Lunch</label><input type="number" name="lunch" class="form-control" step="0.01" value="{{ fee_level.lunch or 0 }}"></div>
+            <div class="form-group"><label>Library</label><input type="number" name="library" class="form-control" step="0.01" value="{{ fee_level.library or 0 }}"></div>
+            <div class="form-group"><label>Technology</label><input type="number" name="technology" class="form-control" step="0.01" value="{{ fee_level.technology or 0 }}"></div>
+            <div class="form-group"><label>Sports</label><input type="number" name="sports" class="form-control" step="0.01" value="{{ fee_level.sports or 0 }}"></div>
+            <div class="form-group"><label>Other</label><input type="number" name="other" class="form-control" step="0.01" value="{{ fee_level.other or 0 }}"></div>
         </div>
     </div>
 </div>

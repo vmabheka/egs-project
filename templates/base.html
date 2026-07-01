@@ -729,8 +729,11 @@
 
             {% if user_role == 'super_admin' or user_role == 'accountant' or user_role == 'bursar' %}
             <div class="nav-section">Finance</div>
-            <a href="{{ url_for('fees_dashboard') }}" class="nav-item {% if 'fee' in request.endpoint %}active{% endif %}">
+            <a href="{{ url_for('fees_dashboard') }}" class="nav-item {% if 'fee' in request.endpoint and 'invoice' not in request.endpoint %}active{% endif %}">
                 <i class="fas fa-dollar-sign"></i> Fee Management
+            </a>
+            <a href="{{ url_for('invoices_list') }}" class="nav-item {% if 'invoice' in request.endpoint %}active{% endif %}">
+                <i class="fas fa-file-invoice-dollar"></i> Invoices
             </a>
             {% if user_role in ('super_admin', 'accountant') %}
             <a href="{{ url_for('fee_levels_list') }}" class="nav-item {% if request.endpoint == 'fee_levels_list' or request.endpoint == 'fee_level_add' or request.endpoint == 'fee_level_edit' %}active{% endif %}">
