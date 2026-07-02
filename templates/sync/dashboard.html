@@ -243,7 +243,7 @@ function checkInternet() {
             icon.innerHTML = '<i class="fas fa-times"></i>';
             title.textContent = 'Offline — No Connection';
             detail.textContent = d.error || 'Cannot reach the sync endpoint';
-            syncBtn.disabled = true;
+            syncBtn.disabled = false;
         }
         refreshAPStatus();
     })
@@ -252,7 +252,7 @@ function checkInternet() {
         icon.innerHTML = '<i class="fas fa-times"></i>';
         title.textContent = 'Offline';
         detail.textContent = 'Unable to check connection';
-        syncBtn.disabled = true;
+        syncBtn.disabled = false;
     });
 }
 
@@ -342,6 +342,7 @@ function saveAutoSyncSettings() {
                 indicator.style.display = 'none';
                 stopAutoSyncUI();
             }
+            checkInternet();
             refreshAPStatus();
         }
     });

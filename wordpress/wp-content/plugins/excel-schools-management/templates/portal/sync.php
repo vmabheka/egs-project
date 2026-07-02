@@ -15,7 +15,7 @@ $last_status = get_option('ess_last_sync_status', 'N/A');
 $pending = $wpdb->get_var("SELECT COUNT(*) FROM {$pfx}esm_sync_log WHERE sync_status='pending'");
 $synced = $wpdb->get_var("SELECT COUNT(*) FROM {$pfx}esm_sync_log WHERE sync_status='synced'");
 $failed = $wpdb->get_var("SELECT COUNT(*) FROM {$pfx}esm_sync_log WHERE sync_status='failed'");
-$nonce = wp_create_nonce('esm_portal_nonce');
+$nonce = wp_create_nonce('ess_nonce');
 $ajax_url = admin_url('admin-ajax.php');
 ?>
 
@@ -47,6 +47,25 @@ $ajax_url = admin_url('admin-ajax.php');
             <tr><td style="padding:8px 0;font-weight:600">Last Status</td><td style="padding:8px 0"><?php echo esc_html($last_status); ?></td></tr>
             <tr><td style="padding:8px 0;font-weight:600">Interval</td><td style="padding:8px 0"><?php echo esc_html($sync_interval); ?></td></tr>
         </table>
+    </div>
+</div>
+
+<!-- API Configuration -->
+<div class="cd">
+    <div class="cd-h"><h3><i class="fas fa-cog" style="color:var(--primary)"></i> API & Network Configuration</h3></div>
+    <div class="cd-b">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:12px">
+            <div>
+                <label style="font-weight:600;font-size:13px;display:block;margin-bottom:4px">Flask Offline Server Endpoint</label>
+                <input type="url" id="portal-flask-endpoint" value="<?php echo esc_attr($flask_endpoint); ?>" placeholder="http://localhost:5000" style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:6px">
+            </div>
+            <div>
+                <label style="font-weight:600;font-size:13px;display:block;margin-bottom:4px">Sync API Key</label>
+                <input type="text" id="portal-sync-api-key" value="<?php echo esc_attr($sync_api_key); ?>" placeholder="Enter API Key" style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:6px">
+            </div>
+        </div>
+        <button onclick="savePortalSettings()" class="btn btn-p btn-sm"><i class="fas fa-save"></i> Save API Configuration</button>
+        <span id="portal-save-status" style="margin-left:12px;font-size:13px;font-weight:600"></span>
     </div>
 </div>
 
@@ -222,6 +241,30 @@ function showResult(msg) {
     var el = document.getElementById('sync-result');
     el.innerHTML = '<div style="padding:12px 16px;background:#d1fae5;color:#065f46;border-radius:8px;font-weight:600"><i class="fas fa-check-circle"></i> ' + msg + '</div>';
     el.style.display = 'block';
+}
+
+function savePortalSettings() {
+    var endpoint = document.getElementById('portal-flask-endpoint').value;
+    var apiKey = document.getElementById('portal-sync-api-key').value;
+    var status = document.getElementById('portal-save-status');
+    status.style.color = '#3b82f6';
+    status.textContent = 'Saving...';
+    fetch(ajaxUrl, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body: 'action=ess_save_portal_settings&nonce=' + nonce + '&flask_endpoint=' + encodeURIComponent(endpoint) + '&sync_api_key=' + encodeURIComponent(apiKey)
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(resp) {
+        if (resp.success) {
+            status.style.color = '#10b981';
+            status.textContent = '✓ Saved successfully!';
+            testConn();
+        } else {
+            status.style.color = '#ef4444';
+            status.textContent = 'Failed to save settings';
+        }
+    });
 }
 
 // Test connection on load

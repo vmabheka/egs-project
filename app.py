@@ -629,7 +629,7 @@ class AccessPointMonitor:
         pushed = 0
         entity_tables = {
             'Student': Student, 'Staff': Staff, 'FeePayment': FeePayment,
-            'Attendance': Attendance, 'ExamResult': ExamResult,
+            'ExamResult': ExamResult,
             'Notice': Notice, 'FeeLevel': FeeLevel, 'Class': Class,
             'Subject': Subject, 'FeeStructure': FeeStructure,
         }
@@ -688,7 +688,7 @@ class AccessPointMonitor:
                 items = body.get('pending', [])
                 entity_models = {
                     'Student': Student, 'Staff': Staff, 'FeePayment': FeePayment,
-                    'Attendance': Attendance, 'ExamResult': ExamResult,
+                    'ExamResult': ExamResult,
                     'Notice': Notice, 'FeeLevel': FeeLevel, 'FeeStructure': FeeStructure,
                     'Class': Class, 'Subject': Subject,
                     'AcademicYear': AcademicYear, 'Term': Term,
@@ -867,7 +867,7 @@ ROLE_DESCRIPTIONS = {
     'super_admin': 'Directors & Principals — Full system access',
     'accountant': 'Financial management — Fees, payments, reports',
     'bursar': 'Student admissions & financial oversight',
-    'teacher': 'Academic access — Attendance, exams, class management',
+    'teacher': 'Academic access — Exams, class management',
     'parent': 'View child information — Fees, results, attendance',
     'student': 'Personal portal — Results, timetable, attendance',
 }
@@ -908,7 +908,6 @@ ROLE_PRIVILEGES = {
         'Dashboard with student & financial stats',
     ],
     'teacher': [
-        'Attendance marking & reports (own class)',
         'Exam & results entry',
         'Report card generation',
         'View student list (own class)',
@@ -4324,7 +4323,7 @@ def api_sync():
 
     entity_models = {
         'Student': Student, 'Staff': Staff, 'FeePayment': FeePayment,
-        'Attendance': Attendance, 'ExamResult': ExamResult,
+        'ExamResult': ExamResult,
         'Notice': Notice, 'FeeStructure': FeeStructure, 'FeeLevel': FeeLevel,
         'Class': Class, 'Subject': Subject,
         'AcademicYear': AcademicYear, 'Term': Term,
@@ -4487,7 +4486,7 @@ def api_export_entity(entity):
         'fee_levels': FeeLevel, 'fee_structures': FeeStructure,
         'classes': Class, 'subjects': Subject,
         'academic_years': AcademicYear, 'terms': Term,
-        'attendance': Attendance, 'exam_results': ExamResult,
+        'exam_results': ExamResult,
         'notices': Notice,
     }
     model = entity_map.get(entity)
@@ -4573,7 +4572,7 @@ def api_one_button_sync():
             data = json.loads(log.data_snapshot) if log.data_snapshot else {}
             entity_tables = {
                 'Student': Student, 'Staff': Staff, 'FeePayment': FeePayment,
-                'Attendance': Attendance, 'ExamResult': ExamResult,
+                'ExamResult': ExamResult,
                 'Notice': Notice, 'FeeLevel': FeeLevel, 'Class': Class,
                 'Subject': Subject, 'FeeStructure': FeeStructure,
             }
@@ -4634,7 +4633,7 @@ def api_one_button_sync():
 
             entity_models = {
                 'Student': Student, 'Staff': Staff, 'FeePayment': FeePayment,
-                'Attendance': Attendance, 'ExamResult': ExamResult,
+                'ExamResult': ExamResult,
                 'Notice': Notice, 'FeeLevel': FeeLevel, 'FeeStructure': FeeStructure,
                 'Class': Class, 'Subject': Subject,
                 'AcademicYear': AcademicYear, 'Term': Term,

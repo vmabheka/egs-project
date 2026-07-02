@@ -228,6 +228,18 @@ function ess_ajax_test_connection() {
     wp_send_json_success($result);
 }
 
+add_action('wp_ajax_ess_save_portal_settings', 'ess_ajax_save_portal_settings');
+function ess_ajax_save_portal_settings() {
+    check_ajax_referer('ess_nonce', 'nonce');
+    if (isset($_POST['flask_endpoint'])) {
+        update_option('ess_flask_endpoint', esc_url_raw($_POST['flask_endpoint']));
+    }
+    if (isset($_POST['sync_api_key'])) {
+        update_option('ess_sync_api_key', sanitize_text_field($_POST['sync_api_key']));
+    }
+    wp_send_json_success(['saved' => true]);
+}
+
 // ─── Scheduled Sync ────────────────────────────────────────────────────
 
 add_action('ess_scheduled_sync', 'ess_run_scheduled_sync');
